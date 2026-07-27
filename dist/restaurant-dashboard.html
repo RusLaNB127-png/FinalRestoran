@@ -1,0 +1,4353 @@
+<!doctype html>
+<!-- Собрано из исходников: node build.js — правьте index.html, css/ и js/, не этот файл. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Цифровая панель управления рестораном: меню, программа лояльности, аналитика, настройки.">
+  <meta name="color-scheme" content="light dark">
+  <title>Панель управления рестораном</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='20'>🍽️</text></svg>">
+  <style>
+/* ============================================================
+   Панель управления рестораном — единая таблица стилей.
+
+   Тема однотонная: нейтральная серая шкала + один акцентный цвет.
+   Чтобы перекрасить под конкретный ресторан — достаточно поменять
+   значения переменных в :root и в тёмной теме ниже.
+   ============================================================ */
+
+/* ─────────────────────────── токены ─────────────────────────── */
+
+:root {
+  color-scheme: light;
+
+  --bg:            #f4f4f2;
+  --surface:       #fcfcfb;
+  --surface-2:     #f0f0ed;
+  --surface-3:     #e7e7e3;
+  --border:        #dedddA;
+  --border-strong: #c8c7c2;
+
+  --text:          #14140f;
+  --text-2:        #52514e;
+  --text-3:        #85847e;
+
+  --accent:        #2a78d6;
+  --accent-hover:  #2266ba;
+  --accent-ink:    #ffffff;
+  --accent-soft:   #e6effb;
+
+  --danger:        #c0392f;
+  --danger-soft:   #fbeae8;
+  --ok:            #1a7f52;
+  --warn:          #9a6200;
+
+  --radius-sm:  6px;
+  --radius:     10px;
+  --radius-lg:  14px;
+
+  --shadow-sm: 0 1px 2px rgba(20, 20, 15, .06);
+  --shadow:    0 4px 16px rgba(20, 20, 15, .08);
+  --shadow-lg: 0 18px 48px rgba(20, 20, 15, .18);
+
+  --sidebar-w: 236px;
+  --tabbar-h:  62px;
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg:            #121211;
+    --surface:       #1a1a19;
+    --surface-2:     #222221;
+    --surface-3:     #2c2c2a;
+    --border:        #333331;
+    --border-strong: #4a4a47;
+
+    --text:          #f5f5f2;
+    --text-2:        #c3c2b7;
+    --text-3:        #918f86;
+
+    --accent:        #3987e5;
+    --accent-hover:  #4d95ea;
+    --accent-ink:    #ffffff;
+    --accent-soft:   #1c2c40;
+
+    --danger:        #e07069;
+    --danger-soft:   #35201e;
+    --ok:            #4cae7f;
+    --warn:          #d0a04a;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow:    0 4px 16px rgba(0, 0, 0, .35);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, .55);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg:            #121211;
+  --surface:       #1a1a19;
+  --surface-2:     #222221;
+  --surface-3:     #2c2c2a;
+  --border:        #333331;
+  --border-strong: #4a4a47;
+
+  --text:          #f5f5f2;
+  --text-2:        #c3c2b7;
+  --text-3:        #918f86;
+
+  --accent:        #3987e5;
+  --accent-hover:  #4d95ea;
+  --accent-ink:    #ffffff;
+  --accent-soft:   #1c2c40;
+
+  --danger:        #e07069;
+  --danger-soft:   #35201e;
+  --ok:            #4cae7f;
+  --warn:          #d0a04a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow:    0 4px 16px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, .55);
+}
+
+/* ─────────────────────────── база ───────────────────────────── */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+body.is-modal-open { overflow: hidden; }
+
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+a { color: var(--accent); text-decoration: none; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.muted { color: var(--text-3); }
+.ta-right { text-align: right; }
+.is-plus  { color: var(--ok); }
+.is-minus { color: var(--danger); }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.skip-link:focus { left: 12px; top: 12px; }
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.icon svg { display: block; }
+
+.fatal {
+  max-width: 520px;
+  margin: 15vh auto;
+  padding: 28px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.fatal h1 { font-size: 20px; margin-bottom: 8px; }
+.fatal p  { color: var(--text-2); }
+
+/* ────────────────────────── каркас ──────────────────────────── */
+
+.app {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 16px;
+}
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 36px; height: 36px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+.brand__text { display: flex; flex-direction: column; min-width: 0; }
+.brand__name {
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand__sub { font-size: 11px; color: var(--text-3); }
+
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background .12s, color .12s;
+}
+.nav__item:hover { background: var(--surface-2); color: var(--text); }
+.nav__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sidebar__foot {
+  margin-top: auto;
+  padding: 10px;
+  font-size: 11px;
+  color: var(--text-3);
+  border-top: 1px solid var(--border);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 24px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar__left { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.topbar__venue { font-weight: 600; font-size: 14px; }
+.topbar__page { font-size: 13px; color: var(--text-3); }
+.topbar__page::before { content: "/ "; }
+.topbar__right { display: flex; gap: 6px; }
+
+.view {
+  flex: 1;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tabbar { display: none; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { display: none; }
+
+  .topbar { padding: 10px 16px; }
+  .view {
+    padding: 16px 16px calc(var(--tabbar-h) + 20px);
+    gap: 16px;
+  }
+
+  .tabbar {
+    display: block;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar__nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: var(--tabbar-h);
+  }
+  .tabbar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+  .tabbar__item.is-active { color: var(--accent); }
+}
+
+/* ──────────────────────── типовые блоки ─────────────────────── */
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.page-title { font-size: 22px; font-weight: 680; letter-spacing: -.01em; }
+.page-sub { margin-top: 3px; font-size: 13px; color: var(--text-3); }
+.page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.card__title .icon { color: var(--text-3); }
+.card__hint { font-size: 12px; color: var(--text-3); }
+.card__note {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+
+/* ─────────────────────────── кнопки ─────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s, opacity .12s;
+}
+.btn:hover { background: var(--surface-3); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.btn--primary { background: var(--accent); color: var(--accent-ink); }
+.btn--primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+.btn--soft { background: var(--accent-soft); color: var(--accent); }
+.btn--soft:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+
+.btn--ghost { background: transparent; border-color: var(--border-strong); color: var(--text-2); }
+.btn--ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+
+.btn--danger { background: var(--danger-soft); color: var(--danger); }
+.btn--danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+
+.btn--sm { padding: 6px 11px; font-size: 13px; }
+
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px; height: 32px;
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn--danger:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* ─────────────────────────── формы ──────────────────────────── */
+
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field__label { font-size: 12.5px; font-weight: 560; color: var(--text-2); }
+.field__hint { font-size: 11.5px; color: var(--text-3); }
+
+.input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color .12s, box-shadow .12s;
+}
+.input:hover:not(:disabled) { border-color: var(--text-3); }
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.input:disabled { opacity: .55; cursor: not-allowed; }
+textarea.input { resize: vertical; min-height: 64px; }
+.input--compact { width: auto; padding: 7px 10px; font-size: 13px; }
+.input--code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.form-error {
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+/* ────────────────────── тулбар и фильтры ────────────────────── */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.toolbar__spacer { flex: 1; }
+
+.search { position: relative; flex: 0 1 260px; min-width: 180px; }
+.search .icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search__input { padding-left: 32px; }
+.search__input::-webkit-search-cancel-button { cursor: pointer; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.chip:hover { background: var(--surface-2); color: var(--text); }
+.chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 550;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.badge--stop  { background: var(--danger-soft); color: var(--danger); }
+.badge--count { background: var(--accent); color: var(--accent-ink); }
+.badge--kind  { background: var(--surface-3); color: var(--text-2); font-weight: 500; }
+.badge--demo  { background: var(--surface-3); color: var(--text-3); font-weight: 500; }
+
+/* ────────────────────── пустое состояние ────────────────────── */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 20px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-3);
+}
+.empty__title { font-size: 15px; font-weight: 600; color: var(--text); }
+.empty__text { font-size: 13px; max-width: 380px; }
+.empty .btn { margin-top: 8px; }
+
+/* ────────────────────────── таблицы ─────────────────────────── */
+
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.table th {
+  padding: 8px 10px;
+  text-align: left;
+  font-weight: 560;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+}
+.table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+.table tbody tr:last-child td { border-bottom: none; }
+.table th.ta-right, .table td.ta-right { text-align: right; }
+
+.details { margin-top: 14px; }
+.details summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-3);
+  padding: 6px 0;
+  list-style: none;
+}
+.details summary::-webkit-details-marker { display: none; }
+.details summary::before { content: "▸ "; }
+.details[open] summary::before { content: "▾ "; }
+.details summary:hover { color: var(--text); }
+
+/* ═══════════════════════ МОДУЛЬ: МЕНЮ ═══════════════════════ */
+
+.menu-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.dish {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: border-color .12s, transform .12s;
+}
+.dish:hover { border-color: var(--border-strong); }
+.dish.is-stopped { background: var(--surface-2); }
+
+.dish__add {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 14px 10px;
+  border: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.dish__add:disabled { cursor: not-allowed; }
+.dish__add:not(:disabled):hover { background: var(--accent-soft); }
+.dish__add:not(:disabled):active { transform: scale(.99); }
+
+.dish__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dish__category {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text-3);
+}
+.dish__name {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.dish.is-stopped .dish__name { color: var(--text-3); text-decoration: line-through; }
+.dish__price { margin-top: auto; font-size: 15px; font-weight: 640; color: var(--text); }
+.dish.is-stopped .dish__price { color: var(--text-3); }
+
+.dish__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 4px 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── панель заказа ── */
+
+.order {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.order__head { display: flex; align-items: center; justify-content: space-between; }
+.order__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.order__title .icon { color: var(--text-3); }
+.order__close { display: none; }
+.order__empty { font-size: 13px; color: var(--text-3); }
+.order__hint { font-size: 12px; color: var(--text-3); }
+
+.order__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 40vh;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.order__line { display: flex; flex-direction: column; gap: 6px; }
+.order__line-main { display: flex; justify-content: space-between; gap: 10px; }
+.order__line-name { font-size: 13.5px; font-weight: 550; }
+.order__line-price { font-size: 13.5px; color: var(--text-2); white-space: nowrap; }
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.stepper__btn {
+  width: 28px; height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper__btn:hover { background: var(--surface-2); color: var(--text); }
+.stepper__value { min-width: 26px; text-align: center; font-size: 13px; font-weight: 600; }
+
+.order__guest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.guest-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 11px;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+.guest-chip__name { font-size: 13.5px; font-weight: 600; }
+.guest-chip__meta { font-size: 11.5px; color: var(--text-2); }
+
+.spend-row {
+  display: grid;
+  grid-template-columns: 1fr 88px auto;
+  align-items: center;
+  gap: 8px;
+}
+.spend-row__label { font-size: 12.5px; color: var(--text-2); }
+.spend-row .input { padding: 7px 9px; font-size: 13px; }
+
+.guest-results { display: flex; flex-direction: column; gap: 4px; }
+.guest-result {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: left;
+  cursor: pointer;
+}
+.guest-result:hover { border-color: var(--accent); background: var(--accent-soft); }
+.guest-result__name { font-size: 13px; font-weight: 550; }
+.guest-result__meta { font-size: 11.5px; color: var(--text-3); }
+
+.order__totals {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.order__total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.order__total-row.is-total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+  color: var(--text);
+}
+.order__total-row.is-plus strong  { color: var(--ok); }
+.order__total-row.is-minus strong { color: var(--danger); }
+
+.order__actions { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+
+/* ── плавающая кнопка заказа (мобильные) ── */
+
+.cart-pill {
+  display: none;
+  position: fixed;
+  left: 16px; right: 16px;
+  bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
+  z-index: 35;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+.cart-pill.is-hidden { display: none !important; }
+
+@media (max-width: 1080px) {
+  .menu-layout { grid-template-columns: minmax(0, 1fr); }
+
+  .order {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    top: auto;
+    z-index: 45;
+    max-height: 82vh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: none;
+    box-shadow: var(--shadow-lg);
+    transform: translateY(101%);
+    transition: transform .2s ease;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .order.is-open { transform: translateY(0); }
+  .order__close { display: inline-grid; }
+}
+
+@media (max-width: 900px) {
+  .cart-pill { display: flex; }
+}
+
+/* ══════════════════ МОДУЛЬ: ЛОЯЛЬНОСТЬ ═════════════════════ */
+
+.guest-list { display: flex; flex-direction: column; gap: 10px; }
+
+.guest {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.guest.is-expanded { border-color: var(--border-strong); }
+
+.guest__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 110px minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+.guest__id { min-width: 0; }
+.guest__name { font-size: 15px; font-weight: 620; }
+.guest__phone { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.guest__note { margin-top: 2px; font-size: 12px; color: var(--text-3); }
+
+.guest__balance { text-align: center; }
+.guest__balance-value {
+  font-size: 20px;
+  font-weight: 680;
+  line-height: 1.1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.guest__balance-label { font-size: 11px; color: var(--text-3); }
+
+.guest__stats { font-size: 12.5px; color: var(--text-2); min-width: 0; }
+.guest__stats .muted { font-size: 11.5px; }
+
+.guest__actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+.guest__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.guest__toggle:hover { color: var(--text); background: var(--surface-3); }
+
+.history { padding: 4px 16px 16px; border-top: 1px solid var(--border); }
+.history .muted { font-size: 12.5px; padding: 10px 0; }
+
+@media (max-width: 780px) {
+  .guest__main {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id      balance"
+      "stats   stats"
+      "actions actions";
+    gap: 10px;
+  }
+  .guest__id      { grid-area: id; }
+  .guest__balance { grid-area: balance; text-align: right; }
+  .guest__stats   { grid-area: stats; }
+  .guest__actions { grid-area: actions; justify-content: flex-start; }
+}
+
+/* ═══════════════════ МОДУЛЬ: АНАЛИТИКА ═════════════════════ */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.tile {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.tile__label {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text-3);
+}
+.tile__value {
+  margin: 6px 0 4px;
+  font-size: 28px;
+  font-weight: 680;
+  line-height: 1.1;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tile__hint { font-size: 12px; color: var(--text-3); }
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .analytics-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── график ── */
+
+.chart-wrap { position: relative; }
+.chart { display: block; width: 100%; height: auto; overflow: visible; }
+
+.chart__bar   { fill: var(--accent); }
+.chart__grid  { stroke: var(--border); stroke-width: 1; }
+.chart__axis  { stroke: var(--border-strong); stroke-width: 1; }
+.chart__value { fill: var(--text-2); font-size: 12px; font-weight: 600; font-family: var(--font); }
+.chart__label { fill: var(--text-3); font-size: 11px; font-family: var(--font); }
+.chart__hit   { cursor: default; }
+.chart__hit:hover ~ .chart__bar { opacity: 1; }
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translate(-50%, -108%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+.chart-tip[hidden] { display: none; }
+.chart-tip strong { font-size: 12.5px; }
+
+/* ── топ-3 ── */
+
+.top-list { display: flex; flex-direction: column; gap: 14px; }
+.top-item { display: flex; align-items: flex-start; gap: 10px; }
+.top-item__rank {
+  display: grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.top-item__body { flex: 1; min-width: 0; }
+.top-item__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.top-item__name {
+  font-size: 13.5px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-item__value { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.meter__fill { height: 100%; border-radius: 999px; background: var(--accent); }
+
+/* ── лента событий ── */
+
+.feed { display: flex; flex-direction: column; }
+.feed__item {
+  display: grid;
+  grid-template-columns: 128px 190px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.feed__item:last-child { border-bottom: none; }
+.feed__time { color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.feed__type { font-weight: 550; }
+.feed__detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .feed__item { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
+/* ═══════════════════ МОДУЛЬ: НАСТРОЙКИ ═════════════════════ */
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.storage-rows { display: flex; flex-direction: column; }
+.storage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.storage-row:last-child { border-bottom: none; }
+.storage-row__key {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.storage-row__count { color: var(--text-2); white-space: nowrap; }
+.storage-row__size { font-size: 12px; white-space: nowrap; }
+
+.import-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12.5px;
+}
+.import-preview:empty { display: none; }
+
+/* ═════════════════════ МОДАЛКИ И ТОСТЫ ═════════════════════ */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 10, 8, .45);
+  backdrop-filter: blur(2px);
+  animation: overlay-in .14s ease;
+}
+.modal-overlay.is-leaving { animation: overlay-out .14s ease forwards; }
+
+@keyframes overlay-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { to { opacity: 0; } }
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  animation: modal-in .16s ease;
+}
+.modal--lg { max-width: 640px; }
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(.99); }
+  to   { opacity: 1; transform: none; }
+}
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 14px 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.modal__title { font-size: 16px; font-weight: 640; }
+.modal__body { padding: 18px; overflow-y: auto; }
+.modal__text { font-size: 14px; color: var(--text-2); line-height: 1.55; }
+.modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.toast-root {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .toast-root { bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom)); }
+}
+
+.toast {
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  animation: toast-in .18s ease;
+  max-width: 100%;
+}
+.toast--ok    { background: var(--ok); color: #fff; }
+.toast--error { background: var(--danger); color: #fff; }
+.toast.is-leaving { animation: toast-out .3s ease forwards; }
+
+@keyframes toast-in  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+
+/* ─────────────────────── печать и доступность ───────────────── */
+
+@media print {
+  .sidebar, .tabbar, .topbar, .order, .cart-pill, .toast-root { display: none !important; }
+  .app { grid-template-columns: 1fr; }
+  .card, .tile, .dish { box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#view">Перейти к содержимому</a>
+
+  <!-- Каркас (сайдбар, шапка, контент, нижнее меню) строит app.js -->
+  <div class="app" id="app">
+    <noscript>
+      <div class="fatal">
+        <h1>Нужен JavaScript</h1>
+        <p>Приложение работает целиком в браузере и без JavaScript не запустится.</p>
+      </div>
+    </noscript>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- Порядок важен: сначала слой данных и UI-примитивы, потом модули, потом сборка -->
+  <script>
+/**
+ * storage.js — слой доступа к данным.
+ *
+ * Это ЕДИНСТВЕННОЕ место в приложении, которое знает про localStorage.
+ * Модули (menu.js, loyalty.js, ...) работают только через Store.*, никогда
+ * не трогают localStorage напрямую.
+ *
+ * ВСЕ методы асинхронные (возвращают Promise) — специально, чтобы перенос
+ * на бэкенд был заменой тел функций, а не переписыванием вызывающего кода:
+ *
+ *   driverRead(KEYS.MENU, [])            ->  fetch(API + '/menu').then(r => r.json())
+ *   driverWrite(KEYS.MENU, items)        ->  fetch(API + '/menu', { method:'PUT', ... })
+ *
+ * Формат хранения — JSON под фиксированными ключами:
+ *   restaurant_meta    — { id, chainId, name, currency, bonusRate, ... }
+ *   menu_items         — [ { id, name, price, category, status, ... } ]
+ *   loyalty_customers  — [ { id, name, phone, bonus, visits: [...] } ]
+ *   analytics_events   — [ { id, type, payload, ts } ]
+ */
+(function (global) {
+  'use strict';
+
+  var KEYS = {
+    META: 'restaurant_meta',
+    MENU: 'menu_items',
+    CUSTOMERS: 'loyalty_customers',
+    EVENTS: 'analytics_events'
+  };
+
+  var SCHEMA_VERSION = 1;
+  var EVENTS_LIMIT = 500;   // лог не растёт бесконечно — держим последние N событий
+  var LATENCY_MS = 0;       // поставь 300, чтобы проверить UI на «медленной сети»
+
+  /* ─────────────────────────── утилиты ─────────────────────────── */
+
+  function uid(prefix) {
+    return (prefix || 'id') + '_' +
+      Date.now().toString(36) + '_' +
+      Math.random().toString(36).slice(2, 7);
+  }
+
+  function nowIso() { return new Date().toISOString(); }
+
+  function clone(value) {
+    return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  }
+
+  function ok(value) {
+    var payload = clone(value);
+    if (!LATENCY_MS) return Promise.resolve(payload);
+    return new Promise(function (resolve) {
+      setTimeout(function () { resolve(payload); }, LATENCY_MS);
+    });
+  }
+
+  function fail(message) {
+    return Promise.reject(new Error(message));
+  }
+
+  /** Телефон хранится как «только цифры», 8XXX приводится к 7XXX. */
+  function normalizePhone(input) {
+    var digits = String(input == null ? '' : input).replace(/\D+/g, '');
+    if (digits.length === 11 && digits.charAt(0) === '8') digits = '7' + digits.slice(1);
+    if (digits.length === 10) digits = '7' + digits;
+    return digits;
+  }
+
+  /* ──────────────────────── драйвер хранилища ───────────────────── */
+  /* Заменить эти две функции на fetch() — и приложение уедет на бэкенд. */
+
+  function driverRead(key, fallback) {
+    try {
+      var raw = global.localStorage.getItem(key);
+      if (raw === null || raw === '') return clone(fallback);
+      return JSON.parse(raw);
+    } catch (err) {
+      console.warn('[storage] не удалось прочитать "' + key + '":', err);
+      return clone(fallback);
+    }
+  }
+
+  function driverWrite(key, value) {
+    try {
+      global.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (err) {
+      console.error('[storage] не удалось записать "' + key + '":', err);
+      throw new Error('Хранилище недоступно или переполнено. Данные не сохранены.');
+    }
+  }
+
+  /* ──────────────────────────── дефолты ─────────────────────────── */
+
+  var DEFAULT_META = {
+    id: 'venue_1',        // id заведения
+    chainId: null,        // зарезервировано под сеть: одна учётка — много заведений
+    name: 'Мой ресторан',
+    currency: '₽',
+    bonusRate: 5,         // % от чека, начисляемый гостю бонусами
+    schemaVersion: SCHEMA_VERSION,
+    createdAt: null,
+    seeded: false
+  };
+
+  var CATEGORIES = ['Закуски', 'Салаты', 'Супы', 'Горячее', 'Гарниры', 'Десерты', 'Напитки', 'Бар'];
+
+  /* ──────────────────────────── meta ────────────────────────────── */
+
+  function readMeta() {
+    var stored = driverRead(KEYS.META, null);
+    var meta = {};
+    Object.keys(DEFAULT_META).forEach(function (k) { meta[k] = DEFAULT_META[k]; });
+    if (stored && typeof stored === 'object') {
+      Object.keys(stored).forEach(function (k) { meta[k] = stored[k]; });
+    }
+    if (!meta.createdAt) meta.createdAt = nowIso();
+    return meta;
+  }
+
+  var meta = {
+    get: function () {
+      return ok(readMeta());
+    },
+    update: function (patch) {
+      var next = readMeta();
+      if (patch && typeof patch === 'object') {
+        Object.keys(patch).forEach(function (k) { next[k] = patch[k]; });
+      }
+      if (typeof next.name === 'string') next.name = next.name.trim();
+      if (!next.name) return fail('Название ресторана не может быть пустым.');
+
+      var rate = Number(next.bonusRate);
+      if (!isFinite(rate) || rate < 0 || rate > 100) return fail('Процент начисления должен быть числом от 0 до 100.');
+      next.bonusRate = Math.round(rate * 10) / 10;
+
+      next.schemaVersion = SCHEMA_VERSION;
+      driverWrite(KEYS.META, next);
+      return ok(next);
+    }
+  };
+
+  /* ──────────────────────────── меню ────────────────────────────── */
+
+  function readMenu() {
+    var list = driverRead(KEYS.MENU, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function validateDish(data) {
+    var name = String(data && data.name != null ? data.name : '').trim();
+    if (!name) return { error: 'Укажите название блюда.' };
+
+    var price = Number(String(data && data.price != null ? data.price : '').replace(',', '.'));
+    if (!isFinite(price) || price < 0) return { error: 'Цена должна быть неотрицательным числом.' };
+
+    var category = String(data && data.category != null ? data.category : '').trim() || 'Без категории';
+    var status = data && data.status === 'stop' ? 'stop' : 'active';
+
+    return {
+      value: {
+        name: name,
+        price: Math.round(price * 100) / 100,
+        category: category,
+        status: status,
+        description: String(data && data.description != null ? data.description : '').trim()
+      }
+    };
+  }
+
+  var menu = {
+    list: function () {
+      return ok(readMenu());
+    },
+
+    get: function (id) {
+      var found = readMenu().filter(function (d) { return d.id === id; })[0];
+      return found ? ok(found) : fail('Блюдо не найдено.');
+    },
+
+    categories: function () {
+      var seen = {};
+      readMenu().forEach(function (d) { if (d.category) seen[d.category] = true; });
+      return ok(Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, 'ru'); }));
+    },
+
+    /** Справочник категорий для выпадающих списков (дефолтные + уже использованные). */
+    suggestedCategories: function () {
+      var seen = {};
+      CATEGORIES.forEach(function (c) { seen[c] = true; });
+      readMenu().forEach(function (d) { if (d.category) seen[d.category] = true; });
+      return ok(Object.keys(seen).sort(function (a, b) { return a.localeCompare(b, 'ru'); }));
+    },
+
+    create: function (data) {
+      var checked = validateDish(data);
+      if (checked.error) return fail(checked.error);
+
+      var list = readMenu();
+      var dish = checked.value;
+      dish.id = uid('dish');
+      dish.createdAt = nowIso();
+      dish.updatedAt = dish.createdAt;
+
+      list.push(dish);
+      driverWrite(KEYS.MENU, list);
+      events.log('menu.create', { dishId: dish.id, name: dish.name, price: dish.price });
+      return ok(dish);
+    },
+
+    update: function (id, patch) {
+      var list = readMenu();
+      var index = -1;
+      list.forEach(function (d, i) { if (d.id === id) index = i; });
+      if (index < 0) return fail('Блюдо не найдено.');
+
+      var merged = {};
+      Object.keys(list[index]).forEach(function (k) { merged[k] = list[index][k]; });
+      Object.keys(patch || {}).forEach(function (k) { merged[k] = patch[k]; });
+
+      var checked = validateDish(merged);
+      if (checked.error) return fail(checked.error);
+
+      var dish = checked.value;
+      dish.id = list[index].id;
+      dish.createdAt = list[index].createdAt || nowIso();
+      dish.updatedAt = nowIso();
+
+      list[index] = dish;
+      driverWrite(KEYS.MENU, list);
+      events.log('menu.update', { dishId: dish.id, name: dish.name, status: dish.status });
+      return ok(dish);
+    },
+
+    remove: function (id) {
+      var list = readMenu();
+      var removed = list.filter(function (d) { return d.id === id; })[0];
+      if (!removed) return fail('Блюдо не найдено.');
+
+      driverWrite(KEYS.MENU, list.filter(function (d) { return d.id !== id; }));
+      events.log('menu.delete', { dishId: id, name: removed.name });
+      return ok(removed);
+    },
+
+    toggleStop: function (id) {
+      var dish = readMenu().filter(function (d) { return d.id === id; })[0];
+      if (!dish) return fail('Блюдо не найдено.');
+      return menu.update(id, { status: dish.status === 'stop' ? 'active' : 'stop' });
+    }
+  };
+
+  /* ─────────────────────────── лояльность ───────────────────────── */
+
+  function readCustomers() {
+    var list = driverRead(KEYS.CUSTOMERS, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  var customers = {
+    list: function () {
+      return ok(readCustomers());
+    },
+
+    get: function (id) {
+      var found = readCustomers().filter(function (c) { return c.id === id; })[0];
+      return found ? ok(found) : fail('Гость не найден.');
+    },
+
+    /** Поиск по телефону: совпадение по подстроке из цифр. */
+    findByPhone: function (query) {
+      var digits = String(query == null ? '' : query).replace(/\D+/g, '');
+      if (!digits) return ok([]);
+      return ok(readCustomers().filter(function (c) {
+        return String(c.phone || '').indexOf(digits) !== -1;
+      }));
+    },
+
+    create: function (data) {
+      var name = String(data && data.name != null ? data.name : '').trim();
+      if (!name) return fail('Укажите имя гостя.');
+
+      var phone = normalizePhone(data && data.phone);
+      if (phone.length < 10) return fail('Укажите телефон полностью (не менее 10 цифр).');
+
+      var list = readCustomers();
+      var duplicate = list.filter(function (c) { return c.phone === phone; })[0];
+      if (duplicate) return fail('Гость с таким телефоном уже есть: ' + duplicate.name + '.');
+
+      var bonus = Number(data && data.bonus) || 0;
+      if (bonus < 0) return fail('Стартовый баланс не может быть отрицательным.');
+
+      var customer = {
+        id: uid('guest'),
+        name: name,
+        phone: phone,
+        bonus: Math.round(bonus),
+        note: String(data && data.note != null ? data.note : '').trim(),
+        createdAt: nowIso(),
+        visits: []
+      };
+
+      list.push(customer);
+      driverWrite(KEYS.CUSTOMERS, list);
+      events.log('loyalty.create', { customerId: customer.id, name: customer.name });
+      return ok(customer);
+    },
+
+    update: function (id, patch) {
+      var list = readCustomers();
+      var index = -1;
+      list.forEach(function (c, i) { if (c.id === id) index = i; });
+      if (index < 0) return fail('Гость не найден.');
+
+      var customer = list[index];
+      if (patch && patch.name !== undefined) {
+        var name = String(patch.name).trim();
+        if (!name) return fail('Укажите имя гостя.');
+        customer.name = name;
+      }
+      if (patch && patch.phone !== undefined) {
+        var phone = normalizePhone(patch.phone);
+        if (phone.length < 10) return fail('Укажите телефон полностью (не менее 10 цифр).');
+        var clash = list.filter(function (c) { return c.phone === phone && c.id !== id; })[0];
+        if (clash) return fail('Телефон уже занят гостем «' + clash.name + '».');
+        customer.phone = phone;
+      }
+      if (patch && patch.note !== undefined) customer.note = String(patch.note).trim();
+
+      driverWrite(KEYS.CUSTOMERS, list);
+      events.log('loyalty.update', { customerId: id, name: customer.name });
+      return ok(customer);
+    },
+
+    remove: function (id) {
+      var list = readCustomers();
+      var removed = list.filter(function (c) { return c.id === id; })[0];
+      if (!removed) return fail('Гость не найден.');
+
+      driverWrite(KEYS.CUSTOMERS, list.filter(function (c) { return c.id !== id; }));
+      events.log('loyalty.delete', { customerId: id, name: removed.name });
+      return ok(removed);
+    },
+
+    /**
+     * Единая точка изменения баланса — баланс и история визитов всегда
+     * пишутся вместе, чтобы они не разъезжались.
+     * kind: 'accrual' | 'redeem' | 'order'
+     */
+    applyTransaction: function (id, tx) {
+      var list = readCustomers();
+      var customer = list.filter(function (c) { return c.id === id; })[0];
+      if (!customer) return fail('Гость не найден.');
+
+      var kind = tx && tx.kind;
+      var earn = Math.round(Number(tx && tx.earn) || 0);
+      var spend = Math.round(Number(tx && tx.spend) || 0);
+      var check = Math.round((Number(tx && tx.check) || 0) * 100) / 100;
+
+      if (earn < 0 || spend < 0) return fail('Количество бонусов не может быть отрицательным.');
+      if (!earn && !spend && kind !== 'order') return fail('Укажите количество бонусов.');
+
+      var balance = Number(customer.bonus) || 0;
+      if (spend > balance) {
+        return fail('Недостаточно бонусов: на балансе ' + balance + ', списывается ' + spend + '.');
+      }
+
+      customer.bonus = balance + earn - spend;
+      if (!Array.isArray(customer.visits)) customer.visits = [];
+      customer.visits.unshift({
+        id: uid('visit'),
+        ts: nowIso(),
+        kind: kind === 'order' ? 'order' : (kind === 'redeem' ? 'redeem' : 'accrual'),
+        check: check,
+        earn: earn,
+        spend: spend,
+        balanceAfter: customer.bonus,
+        items: (tx && tx.items) || [],
+        note: String((tx && tx.note) != null ? tx.note : '').trim()
+      });
+
+      driverWrite(KEYS.CUSTOMERS, list);
+      events.log('loyalty.' + (kind || 'accrual'), {
+        customerId: id, name: customer.name, earn: earn, spend: spend, check: check
+      });
+      return ok(customer);
+    },
+
+    accrue: function (id, points, note) {
+      return customers.applyTransaction(id, { kind: 'accrual', earn: points, note: note });
+    },
+
+    redeem: function (id, points, note) {
+      return customers.applyTransaction(id, { kind: 'redeem', spend: points, note: note });
+    }
+  };
+
+  /* ──────────────────────── лог аналитики ───────────────────────── */
+
+  function readEvents() {
+    var list = driverRead(KEYS.EVENTS, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  var events = {
+    /** Синхронный fire-and-forget: лог не должен ронять пользовательское действие. */
+    log: function (type, payload) {
+      try {
+        var list = readEvents();
+        list.unshift({ id: uid('evt'), type: type, payload: payload || {}, ts: nowIso() });
+        if (list.length > EVENTS_LIMIT) list = list.slice(0, EVENTS_LIMIT);
+        driverWrite(KEYS.EVENTS, list);
+      } catch (err) {
+        console.warn('[analytics] событие не записано:', err);
+      }
+    },
+
+    list: function (limit) {
+      var list = readEvents();
+      return ok(limit ? list.slice(0, limit) : list);
+    },
+
+    clear: function () {
+      driverWrite(KEYS.EVENTS, []);
+      return ok([]);
+    }
+  };
+
+  /* ──────────────────── заказ: сквозная операция ─────────────────── */
+
+  /**
+   * Проведение заказа: пишет событие в аналитику и, если заказ привязан
+   * к гостю, — начисляет/списывает бонусы и добавляет визит.
+   */
+  function submitOrder(order) {
+    var items = (order && order.items) || [];
+    if (!items.length) return fail('Заказ пуст.');
+
+    var total = 0;
+    items.forEach(function (line) {
+      total += (Number(line.price) || 0) * (Number(line.qty) || 0);
+    });
+    total = Math.round(total * 100) / 100;
+
+    var spend = Math.round(Number(order.spend) || 0);
+    if (spend > total) return fail('Списать бонусов больше суммы заказа нельзя.');
+
+    var payable = Math.round((total - spend) * 100) / 100;
+    var currentMeta = readMeta();
+    var earn = order.customerId
+      ? Math.floor(payable * (Number(currentMeta.bonusRate) || 0) / 100)
+      : 0;
+
+    var receipt = {
+      id: uid('order'),
+      ts: nowIso(),
+      total: total,
+      spend: spend,
+      payable: payable,
+      earn: earn,
+      customerId: order.customerId || null,
+      items: items.map(function (line) {
+        return { id: line.id, name: line.name, price: line.price, qty: line.qty };
+      })
+    };
+
+    var step = order.customerId
+      ? customers.applyTransaction(order.customerId, {
+          kind: 'order',
+          check: payable,
+          earn: earn,
+          spend: spend,
+          items: receipt.items,
+          note: 'Заказ на ' + payable
+        })
+      : Promise.resolve(null);
+
+    return step.then(function (customer) {
+      events.log('order.create', {
+        orderId: receipt.id,
+        total: total,
+        payable: payable,
+        positions: items.length,
+        units: items.reduce(function (sum, l) { return sum + (Number(l.qty) || 0); }, 0),
+        customerId: receipt.customerId,
+        earn: earn,
+        spend: spend
+      });
+      receipt.customer = customer;
+      return receipt;
+    });
+  }
+
+  /* ───────────────────────── экспорт / импорт ───────────────────── */
+
+  function exportAll() {
+    return ok({
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt: nowIso(),
+      restaurant_meta: readMeta(),
+      menu_items: readMenu(),
+      loyalty_customers: readCustomers(),
+      analytics_events: readEvents()
+    });
+  }
+
+  function importAll(dump, options) {
+    if (!dump || typeof dump !== 'object' || Array.isArray(dump)) {
+      return fail('Файл не похож на выгрузку: ожидается JSON-объект.');
+    }
+
+    var known = ['restaurant_meta', 'menu_items', 'loyalty_customers', 'analytics_events'];
+    var present = known.filter(function (k) { return dump[k] !== undefined; });
+    if (!present.length) {
+      return fail('В файле нет ни одного известного ключа (' + known.join(', ') + ').');
+    }
+
+    var arrays = ['menu_items', 'loyalty_customers', 'analytics_events'];
+    for (var i = 0; i < arrays.length; i++) {
+      var key = arrays[i];
+      if (dump[key] !== undefined && !Array.isArray(dump[key])) {
+        return fail('Ключ "' + key + '" должен быть массивом.');
+      }
+    }
+    if (dump.restaurant_meta !== undefined &&
+        (typeof dump.restaurant_meta !== 'object' || dump.restaurant_meta === null || Array.isArray(dump.restaurant_meta))) {
+      return fail('Ключ "restaurant_meta" должен быть объектом.');
+    }
+
+    var merge = !!(options && options.merge);
+
+    if (dump.restaurant_meta) {
+      var nextMeta = merge ? readMeta() : clone(DEFAULT_META);
+      Object.keys(dump.restaurant_meta).forEach(function (k) { nextMeta[k] = dump.restaurant_meta[k]; });
+      nextMeta.schemaVersion = SCHEMA_VERSION;
+      if (!nextMeta.createdAt) nextMeta.createdAt = nowIso();
+      driverWrite(KEYS.META, nextMeta);
+    }
+
+    function mergeById(existing, incoming) {
+      if (!merge) return incoming;
+      var byId = {};
+      var out = [];
+      existing.concat(incoming).forEach(function (item) {
+        if (!item || typeof item !== 'object') return;
+        var id = item.id || uid('imp');
+        item.id = id;
+        if (byId[id] === undefined) { byId[id] = out.length; out.push(item); }
+        else { out[byId[id]] = item; }
+      });
+      return out;
+    }
+
+    if (dump.menu_items) driverWrite(KEYS.MENU, mergeById(readMenu(), dump.menu_items));
+    if (dump.loyalty_customers) driverWrite(KEYS.CUSTOMERS, mergeById(readCustomers(), dump.loyalty_customers));
+    if (dump.analytics_events) {
+      driverWrite(KEYS.EVENTS, mergeById(readEvents(), dump.analytics_events).slice(0, EVENTS_LIMIT));
+    }
+
+    events.log('settings.import', { keys: present, mode: merge ? 'merge' : 'replace' });
+    return ok({ keys: present, merge: merge });
+  }
+
+  function clearAll() {
+    Object.keys(KEYS).forEach(function (k) {
+      try { global.localStorage.removeItem(KEYS[k]); } catch (err) { /* ignore */ }
+    });
+    return ok(true);
+  }
+
+  /* ─────────────────────── демо-данные (первый запуск) ───────────── */
+
+  var DEMO_MENU = [
+    { name: 'Тартар из говядины', price: 890, category: 'Закуски' },
+    { name: 'Сырная тарелка', price: 740, category: 'Закуски' },
+    { name: 'Цезарь с цыплёнком', price: 620, category: 'Салаты' },
+    { name: 'Салат с креветкой', price: 780, category: 'Салаты', status: 'stop' },
+    { name: 'Крем-суп из тыквы', price: 420, category: 'Супы' },
+    { name: 'Борщ с говядиной', price: 480, category: 'Супы' },
+    { name: 'Стейк рибай', price: 2400, category: 'Горячее' },
+    { name: 'Паста карбонара', price: 690, category: 'Горячее' },
+    { name: 'Судак на гриле', price: 980, category: 'Горячее' },
+    { name: 'Картофель фри', price: 260, category: 'Гарниры' },
+    { name: 'Овощи гриль', price: 340, category: 'Гарниры' },
+    { name: 'Наполеон', price: 380, category: 'Десерты' },
+    { name: 'Чизкейк', price: 400, category: 'Десерты' },
+    { name: 'Эспрессо', price: 180, category: 'Напитки' },
+    { name: 'Лимонад домашний', price: 290, category: 'Напитки' },
+    { name: 'Бокал игристого', price: 550, category: 'Бар' }
+  ];
+
+  var DEMO_GUESTS = [
+    { name: 'Анна Ковалёва', phone: '79161234567', bonus: 1250 },
+    { name: 'Игорь Петров', phone: '79031112233', bonus: 480 },
+    { name: 'Мария Соколова', phone: '79267654321', bonus: 90 }
+  ];
+
+  function seedDemo() {
+    var list = readMenu();
+    DEMO_MENU.forEach(function (dish) {
+      list.push({
+        id: uid('dish'),
+        name: dish.name,
+        price: dish.price,
+        category: dish.category,
+        status: dish.status || 'active',
+        description: '',
+        createdAt: nowIso(),
+        updatedAt: nowIso()
+      });
+    });
+    driverWrite(KEYS.MENU, list);
+
+    var guests = readCustomers();
+    DEMO_GUESTS.forEach(function (guest) {
+      guests.push({
+        id: uid('guest'),
+        name: guest.name,
+        phone: guest.phone,
+        bonus: guest.bonus,
+        note: '',
+        createdAt: nowIso(),
+        visits: []
+      });
+    });
+    driverWrite(KEYS.CUSTOMERS, guests);
+
+    events.log('system.seed', { menu: DEMO_MENU.length, guests: DEMO_GUESTS.length });
+  }
+
+  /** Вызывается один раз при старте приложения. */
+  function init() {
+    var current = readMeta();
+    var firstRun = !current.seeded && !readMenu().length && !readCustomers().length;
+
+    if (firstRun) {
+      seedDemo();
+      current.seeded = true;
+    }
+    driverWrite(KEYS.META, current);
+    return ok(current);
+  }
+
+  /** Заново залить демо-данные поверх пустого хранилища. */
+  function resetToDemo() {
+    return clearAll().then(function () {
+      var fresh = clone(DEFAULT_META);
+      fresh.createdAt = nowIso();
+      fresh.seeded = true;
+      driverWrite(KEYS.META, fresh);
+      seedDemo();
+      return fresh;
+    });
+  }
+
+  /* ──────────────────────────── экспорт API ─────────────────────── */
+
+  global.Store = {
+    KEYS: KEYS,
+    SCHEMA_VERSION: SCHEMA_VERSION,
+    init: init,
+    meta: meta,
+    menu: menu,
+    customers: customers,
+    events: events,
+    submitOrder: submitOrder,
+    exportAll: exportAll,
+    importAll: importAll,
+    clearAll: clearAll,
+    resetToDemo: resetToDemo,
+    normalizePhone: normalizePhone,
+    uid: uid
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * ui.js — общие UI-примитивы: создание DOM, форматирование, модалки, тосты.
+ * Никакой бизнес-логики: только то, чем пользуются все модули.
+ *
+ * Всё, что приходит от пользователя, вставляется через textContent —
+ * innerHTML для пользовательских строк не используется нигде.
+ */
+(function (global) {
+  'use strict';
+
+  /* ─────────────────────── создание элементов ───────────────────── */
+
+  /**
+   * el('div', { class: 'card', onclick: fn }, [child, 'текст'])
+   * Ключи: class/className, dataset, style (объект), on* — обработчики,
+   * html — сырой HTML (только для собственных иконок), остальное — атрибуты.
+   */
+  function el(tag, props, children) {
+    var node = document.createElement(tag);
+
+    Object.keys(props || {}).forEach(function (key) {
+      var value = props[key];
+      if (value === null || value === undefined || value === false) return;
+
+      if (key === 'class' || key === 'className') {
+        node.className = value;
+      } else if (key === 'text') {
+        node.textContent = value;
+      } else if (key === 'html') {
+        node.innerHTML = value;
+      } else if (key === 'dataset') {
+        Object.keys(value).forEach(function (k) { node.dataset[k] = value[k]; });
+      } else if (key === 'style' && typeof value === 'object') {
+        Object.keys(value).forEach(function (k) { node.style[k] = value[k]; });
+      } else if (key.slice(0, 2) === 'on' && typeof value === 'function') {
+        node.addEventListener(key.slice(2).toLowerCase(), value);
+      } else if (value === true) {
+        node.setAttribute(key, '');
+      } else {
+        node.setAttribute(key, value);
+      }
+    });
+
+    append(node, children);
+    return node;
+  }
+
+  function append(parent, children) {
+    if (children === null || children === undefined || children === false) return parent;
+    if (Array.isArray(children)) {
+      children.forEach(function (child) { append(parent, child); });
+      return parent;
+    }
+    parent.appendChild(
+      children instanceof Node ? children : document.createTextNode(String(children))
+    );
+    return parent;
+  }
+
+  function clear(node) {
+    while (node && node.firstChild) node.removeChild(node.firstChild);
+    return node;
+  }
+
+  function svgIcon(pathData, size) {
+    var span = el('span', { class: 'icon', 'aria-hidden': 'true' });
+    span.innerHTML =
+      '<svg viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round">' + pathData + '</svg>';
+    return span;
+  }
+
+  /* ─────────────────────────── форматирование ───────────────────── */
+
+  var currency = '₽';
+  function setCurrency(value) { currency = value || '₽'; }
+
+  function money(value) {
+    var number = Number(value) || 0;
+    var rounded = Math.round(number * 100) / 100;
+    var text = rounded % 1 === 0
+      ? String(Math.round(rounded))
+      : rounded.toFixed(2).replace('.', ',');
+    return spaceThousands(text) + ' ' + currency;
+  }
+
+  function num(value) {
+    return spaceThousands(String(Math.round(Number(value) || 0)));
+  }
+
+  function spaceThousands(text) {
+    var parts = String(text).split(',');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return parts.join(',');
+  }
+
+  /** 79161234567 -> +7 (916) 123-45-67 */
+  function phone(digits) {
+    var d = String(digits || '').replace(/\D+/g, '');
+    if (d.length === 11 && (d.charAt(0) === '7' || d.charAt(0) === '8')) {
+      return '+7 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7, 9) + '-' + d.slice(9, 11);
+    }
+    return d ? '+' + d : '—';
+  }
+
+  function dateTime(iso) {
+    var date = new Date(iso);
+    if (isNaN(date.getTime())) return '—';
+    return date.toLocaleString('ru-RU', {
+      day: '2-digit', month: '2-digit', year: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function dateShort(input) {
+    var date = input instanceof Date ? input : new Date(input);
+    if (isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
+  }
+
+  function plural(count, one, few, many) {
+    var n = Math.abs(Math.round(count)) % 100;
+    var n1 = n % 10;
+    if (n > 10 && n < 20) return many;
+    if (n1 > 1 && n1 < 5) return few;
+    if (n1 === 1) return one;
+    return many;
+  }
+
+  /* ──────────────────────────── тосты ───────────────────────────── */
+
+  function toast(message, kind) {
+    var root = document.getElementById('toast-root');
+    if (!root) return;
+
+    var node = el('div', { class: 'toast toast--' + (kind || 'info'), role: 'status' }, [
+      el('span', { class: 'toast__text', text: message })
+    ]);
+    root.appendChild(node);
+
+    setTimeout(function () { node.classList.add('is-leaving'); }, 3200);
+    setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 3600);
+  }
+
+  /* ──────────────────────────── модалки ─────────────────────────── */
+
+  var openModals = [];
+
+  /**
+   * modal({ title, body: Node, actions: [{ label, kind, onClick }], size })
+   * onClick получает { close }. Возврат true из onClick не требуется —
+   * закрытие всегда явное через close().
+   */
+  function modal(options) {
+    var root = document.getElementById('modal-root');
+    var previousFocus = document.activeElement;
+
+    var overlay = el('div', { class: 'modal-overlay' });
+    var box = el('div', {
+      class: 'modal' + (options.size === 'lg' ? ' modal--lg' : ''),
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': options.title || 'Диалог'
+    });
+
+    function close() {
+      overlay.classList.add('is-leaving');
+      setTimeout(function () {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }, 140);
+      document.removeEventListener('keydown', onKeydown);
+      openModals = openModals.filter(function (m) { return m !== close; });
+      if (!openModals.length) document.body.classList.remove('is-modal-open');
+      if (previousFocus && previousFocus.focus) previousFocus.focus();
+    }
+
+    function onKeydown(event) {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    }
+
+    box.appendChild(el('div', { class: 'modal__head' }, [
+      el('h2', { class: 'modal__title', text: options.title || '' }),
+      el('button', {
+        class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть', onclick: close
+      }, [svgIcon('<path d="M18 6 6 18M6 6l12 12"/>', 18)])
+    ]));
+
+    var body = el('div', { class: 'modal__body' });
+    append(body, options.body);
+    box.appendChild(body);
+
+    if (options.actions && options.actions.length) {
+      var foot = el('div', { class: 'modal__foot' });
+      options.actions.forEach(function (action) {
+        foot.appendChild(el('button', {
+          class: 'btn btn--' + (action.kind || 'ghost'),
+          type: action.type || 'button',
+          onclick: function () { action.onClick ? action.onClick({ close: close }) : close(); }
+        }, action.label));
+      });
+      box.appendChild(foot);
+    }
+
+    overlay.appendChild(box);
+    overlay.addEventListener('mousedown', function (event) {
+      if (event.target === overlay) close();
+    });
+
+    root.appendChild(overlay);
+    document.addEventListener('keydown', onKeydown);
+    document.body.classList.add('is-modal-open');
+    openModals.push(close);
+
+    var autofocus = box.querySelector('[data-autofocus]') ||
+      box.querySelector('input, select, textarea, button');
+    if (autofocus) setTimeout(function () { autofocus.focus(); }, 30);
+
+    return { close: close, box: box, body: body };
+  }
+
+  /** Подтверждение действия. Возвращает Promise<boolean>. */
+  function confirm(options) {
+    return new Promise(function (resolve) {
+      var answered = false;
+      var dialog = modal({
+        title: options.title || 'Подтвердите действие',
+        body: el('p', { class: 'modal__text', text: options.text || '' }),
+        actions: [
+          {
+            label: options.cancelLabel || 'Отмена',
+            kind: 'ghost',
+            onClick: function (ctx) { answered = true; ctx.close(); resolve(false); }
+          },
+          {
+            label: options.confirmLabel || 'Удалить',
+            kind: options.danger === false ? 'primary' : 'danger',
+            onClick: function (ctx) { answered = true; ctx.close(); resolve(true); }
+          }
+        ]
+      });
+
+      // закрытие крестиком/Esc/кликом по фону = отказ
+      var observer = new MutationObserver(function () {
+        if (!document.body.contains(dialog.box) && !answered) {
+          answered = true;
+          observer.disconnect();
+          resolve(false);
+        }
+      });
+      observer.observe(document.getElementById('modal-root'), { childList: true, subtree: true });
+    });
+  }
+
+  /* ──────────────────────── формы и состояния ───────────────────── */
+
+  /**
+   * field({ label, name, value, type, options, hint, required })
+   * Возвращает обёртку <label>; сам input доступен через .input.
+   */
+  function field(config) {
+    var input;
+    var id = 'f_' + Math.random().toString(36).slice(2, 8);
+
+    if (config.type === 'select') {
+      input = el('select', { class: 'input', id: id, name: config.name });
+      (config.options || []).forEach(function (option) {
+        var value = typeof option === 'string' ? option : option.value;
+        var label = typeof option === 'string' ? option : option.label;
+        input.appendChild(el('option', { value: value, selected: value === config.value }, label));
+      });
+    } else if (config.type === 'textarea') {
+      input = el('textarea', { class: 'input', id: id, name: config.name, rows: config.rows || 3 });
+      input.value = config.value == null ? '' : config.value;
+    } else {
+      input = el('input', {
+        class: 'input',
+        id: id,
+        name: config.name,
+        type: config.type || 'text',
+        inputmode: config.inputmode,
+        placeholder: config.placeholder,
+        min: config.min,
+        max: config.max,
+        step: config.step,
+        list: config.list,
+        autocomplete: config.autocomplete || 'off'
+      });
+      input.value = config.value == null ? '' : config.value;
+    }
+
+    if (config.autofocus) input.setAttribute('data-autofocus', '');
+    if (config.required) input.required = true;
+
+    var wrap = el('div', { class: 'field' }, [
+      el('label', { class: 'field__label', for: id }, config.label),
+      input,
+      config.hint ? el('div', { class: 'field__hint', text: config.hint }) : null
+    ]);
+    wrap.input = input;
+    return wrap;
+  }
+
+  function empty(options) {
+    return el('div', { class: 'empty' }, [
+      options.icon ? svgIcon(options.icon, 32) : null,
+      el('p', { class: 'empty__title', text: options.title || 'Пока пусто' }),
+      options.text ? el('p', { class: 'empty__text', text: options.text }) : null,
+      options.action || null
+    ]);
+  }
+
+  function pageHead(title, subtitle, actions) {
+    return el('div', { class: 'page-head' }, [
+      el('div', {}, [
+        el('h1', { class: 'page-title', text: title }),
+        subtitle ? el('p', { class: 'page-sub', text: subtitle }) : null
+      ]),
+      actions ? el('div', { class: 'page-head__actions' }, actions) : null
+    ]);
+  }
+
+  function debounce(fn, wait) {
+    var timer = null;
+    return function () {
+      var args = arguments;
+      var self = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(self, args); }, wait || 200);
+    };
+  }
+
+  function download(filename, text, mime) {
+    var blob = new Blob([text], { type: (mime || 'application/json') + ';charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = el('a', { href: url, download: filename });
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  global.UI = {
+    el: el,
+    append: append,
+    clear: clear,
+    icon: svgIcon,
+    money: money,
+    num: num,
+    phone: phone,
+    dateTime: dateTime,
+    dateShort: dateShort,
+    plural: plural,
+    setCurrency: setCurrency,
+    toast: toast,
+    modal: modal,
+    confirm: confirm,
+    field: field,
+    empty: empty,
+    pageHead: pageHead,
+    debounce: debounce,
+    download: download
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * menu.js — модуль «Меню».
+ *
+ * Две задачи в одном экране:
+ *  1. Работа официанта: фильтр по категориям, поиск, набор заказа, проведение
+ *     чека с привязкой к гостю (бонусы начисляются/списываются автоматически).
+ *  2. Управление меню: добавление, редактирование, удаление, стоп-лист.
+ *
+ * Точка входа — renderMenu(container).
+ */
+(function (global) {
+  'use strict';
+
+  var el = UI.el;
+
+  /* Состояние живёт на уровне модуля, чтобы фильтр и набранный заказ
+     переживали перерисовку. Заказ намеренно НЕ пишется в localStorage —
+     схема хранения ограничена четырьмя ключами из ТЗ. */
+  var state = {
+    category: 'all',
+    query: '',
+    showStopped: true,
+    cart: [],          // [{ id, name, price, qty }]
+    customerId: null,
+    spend: 0,
+    drawerOpen: false
+  };
+
+  var ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    dish: '<path d="M3 11h18"/><path d="M5 11a7 7 0 0 1 14 0"/><path d="M4 15h16"/>',
+    cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 12h11.2L21 7H6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>'
+  };
+
+  /* ────────────────────────── операции с заказом ─────────────────── */
+
+  function cartTotal() {
+    return state.cart.reduce(function (sum, line) {
+      return sum + line.price * line.qty;
+    }, 0);
+  }
+
+  function cartUnits() {
+    return state.cart.reduce(function (sum, line) { return sum + line.qty; }, 0);
+  }
+
+  function addToCart(dish) {
+    var line = state.cart.filter(function (l) { return l.id === dish.id; })[0];
+    if (line) {
+      line.qty += 1;
+    } else {
+      state.cart.push({ id: dish.id, name: dish.name, price: dish.price, qty: 1 });
+    }
+    clampSpend();
+  }
+
+  function changeQty(id, delta) {
+    var line = state.cart.filter(function (l) { return l.id === id; })[0];
+    if (!line) return;
+    line.qty += delta;
+    if (line.qty <= 0) {
+      state.cart = state.cart.filter(function (l) { return l.id !== id; });
+    }
+    clampSpend();
+  }
+
+  function resetCart() {
+    state.cart = [];
+    state.customerId = null;
+    state.spend = 0;
+    state.drawerOpen = false;
+  }
+
+  /** Списать можно не больше баланса гостя и не больше суммы заказа. */
+  function clampSpend(customer) {
+    var limit = cartTotal();
+    if (customer) limit = Math.min(limit, Number(customer.bonus) || 0);
+    if (!state.customerId) limit = 0;
+    state.spend = Math.max(0, Math.min(Math.round(state.spend), Math.floor(limit)));
+  }
+
+  /* ──────────────────────────── точка входа ─────────────────────── */
+
+  function renderMenu(container) {
+    return Promise.all([
+      Store.menu.list(),
+      Store.meta.get(),
+      state.customerId ? Store.customers.get(state.customerId).catch(function () { return null; }) : null
+    ]).then(function (result) {
+      var dishes = result[0];
+      var meta = result[1];
+      var customer = result[2];
+
+      if (customer === null) state.customerId = null;
+      clampSpend(customer);
+
+      UI.clear(container);
+      container.appendChild(buildHead(container, dishes));
+      container.appendChild(buildToolbar(container, dishes));
+
+      var layout = el('div', { class: 'menu-layout' }, [
+        buildGrid(container, dishes),
+        buildOrderPanel(container, meta, customer)
+      ]);
+      container.appendChild(layout);
+
+      if (state.cart.length) container.appendChild(buildCartPill(container));
+    });
+  }
+
+  function refresh(container) { return renderMenu(container); }
+
+  /* ────────────────────────────── шапка ─────────────────────────── */
+
+  function buildHead(container, dishes) {
+    var active = dishes.filter(function (d) { return d.status !== 'stop'; }).length;
+    var stopped = dishes.length - active;
+
+    return UI.pageHead(
+      'Меню',
+      dishes.length
+        ? active + ' в продаже · ' + stopped + ' в стоп-листе'
+        : 'Меню пустое — добавьте первое блюдо',
+      [
+        el('button', {
+          class: 'btn btn--primary',
+          type: 'button',
+          onclick: function () { openDishForm(container, null); }
+        }, [UI.icon(ICONS.plus, 16), 'Добавить блюдо'])
+      ]
+    );
+  }
+
+  /* ───────────────────────────── тулбар ─────────────────────────── */
+
+  function buildToolbar(container, dishes) {
+    var categories = {};
+    dishes.forEach(function (d) { categories[d.category || 'Без категории'] = true; });
+    var names = Object.keys(categories).sort(function (a, b) { return a.localeCompare(b, 'ru'); });
+
+    var search = el('input', {
+      class: 'input search__input',
+      type: 'search',
+      placeholder: 'Поиск по названию',
+      value: state.query,
+      'aria-label': 'Поиск блюда',
+      oninput: UI.debounce(function (event) {
+        state.query = event.target.value;
+        refresh(container).then(function () {
+          var next = container.querySelector('.search__input');
+          if (next) {
+            next.focus();
+            next.setSelectionRange(next.value.length, next.value.length);
+          }
+        });
+      }, 220)
+    });
+
+    var chips = el('div', { class: 'chips', role: 'group', 'aria-label': 'Категории' });
+    chips.appendChild(chip('Все', 'all', container));
+    names.forEach(function (name) { chips.appendChild(chip(name, name, container)); });
+
+    return el('div', { class: 'toolbar' }, [
+      el('div', { class: 'search' }, [UI.icon(ICONS.search, 16), search]),
+      chips,
+      el('label', { class: 'switch' }, [
+        el('input', {
+          type: 'checkbox',
+          checked: state.showStopped,
+          onchange: function (event) {
+            state.showStopped = event.target.checked;
+            refresh(container);
+          }
+        }),
+        el('span', { text: 'Показывать стоп-лист' })
+      ])
+    ]);
+  }
+
+  function chip(label, value, container) {
+    return el('button', {
+      class: 'chip' + (state.category === value ? ' is-active' : ''),
+      type: 'button',
+      'aria-pressed': state.category === value ? 'true' : 'false',
+      onclick: function () {
+        state.category = value;
+        refresh(container);
+      }
+    }, label);
+  }
+
+  /* ────────────────────────── сетка блюд ────────────────────────── */
+
+  function visibleDishes(dishes) {
+    var query = state.query.trim().toLowerCase();
+    return dishes.filter(function (dish) {
+      if (state.category !== 'all' && (dish.category || 'Без категории') !== state.category) return false;
+      if (!state.showStopped && dish.status === 'stop') return false;
+      if (query && dish.name.toLowerCase().indexOf(query) === -1) return false;
+      return true;
+    }).sort(function (a, b) {
+      var byCategory = String(a.category || '').localeCompare(String(b.category || ''), 'ru');
+      return byCategory !== 0 ? byCategory : a.name.localeCompare(b.name, 'ru');
+    });
+  }
+
+  function buildGrid(container, dishes) {
+    var list = visibleDishes(dishes);
+    var wrap = el('div', { class: 'menu-grid-wrap' });
+
+    if (!list.length) {
+      wrap.appendChild(UI.empty({
+        icon: ICONS.dish,
+        title: dishes.length ? 'Ничего не найдено' : 'В меню пока нет блюд',
+        text: dishes.length
+          ? 'Измените фильтр или поисковый запрос.'
+          : 'Добавьте блюда — они сразу станут доступны официанту.',
+        action: dishes.length ? null : el('button', {
+          class: 'btn btn--primary', type: 'button',
+          onclick: function () { openDishForm(container, null); }
+        }, 'Добавить блюдо')
+      }));
+      return wrap;
+    }
+
+    var grid = el('div', { class: 'menu-grid' });
+    list.forEach(function (dish) { grid.appendChild(dishCard(container, dish)); });
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
+  function dishCard(container, dish) {
+    var stopped = dish.status === 'stop';
+    var inCart = state.cart.filter(function (l) { return l.id === dish.id; })[0];
+
+    var addButton = el('button', {
+      class: 'dish__add',
+      type: 'button',
+      disabled: stopped,
+      title: stopped ? 'Блюдо в стоп-листе' : 'Добавить в заказ',
+      'aria-label': stopped
+        ? dish.name + ' — в стоп-листе'
+        : 'Добавить «' + dish.name + '» в заказ',
+      onclick: function () {
+        addToCart(dish);
+        refresh(container);
+      }
+    }, [
+      el('div', { class: 'dish__top' }, [
+        el('span', { class: 'dish__category', text: dish.category || 'Без категории' }),
+        stopped ? el('span', { class: 'badge badge--stop', text: 'стоп' }) : null,
+        inCart ? el('span', { class: 'badge badge--count', text: '×' + inCart.qty }) : null
+      ]),
+      el('div', { class: 'dish__name', text: dish.name }),
+      el('div', { class: 'dish__price', text: UI.money(dish.price) })
+    ]);
+
+    return el('div', { class: 'dish' + (stopped ? ' is-stopped' : '') }, [
+      addButton,
+      el('div', { class: 'dish__actions' }, [
+        el('button', {
+          class: 'icon-btn', type: 'button',
+          title: stopped ? 'Вернуть в продажу' : 'Отправить в стоп-лист',
+          'aria-label': stopped ? 'Вернуть в продажу' : 'Отправить в стоп-лист',
+          onclick: function () {
+            Store.menu.toggleStop(dish.id)
+              .then(function (updated) {
+                UI.toast(updated.status === 'stop'
+                  ? '«' + updated.name + '» в стоп-листе'
+                  : '«' + updated.name + '» снова в продаже', 'ok');
+                return refresh(container);
+              })
+              .catch(function (err) { UI.toast(err.message, 'error'); });
+          }
+        }, [UI.icon(stopped
+          ? '<path d="M5 12h14"/><path d="M12 5v14"/>'
+          : '<circle cx="12" cy="12" r="9"/><path d="m8 8 8 8"/>', 16)]),
+        el('button', {
+          class: 'icon-btn', type: 'button', title: 'Редактировать', 'aria-label': 'Редактировать блюдо',
+          onclick: function () { openDishForm(container, dish); }
+        }, [UI.icon(ICONS.edit, 16)]),
+        el('button', {
+          class: 'icon-btn icon-btn--danger', type: 'button', title: 'Удалить', 'aria-label': 'Удалить блюдо',
+          onclick: function () { confirmDelete(container, dish); }
+        }, [UI.icon(ICONS.trash, 16)])
+      ])
+    ]);
+  }
+
+  /* ───────────────────────── форма блюда ────────────────────────── */
+
+  function openDishForm(container, dish) {
+    Store.menu.suggestedCategories().then(function (categories) {
+      var listId = 'dish-categories';
+      var nameField = UI.field({
+        label: 'Название', name: 'name', value: dish ? dish.name : '',
+        placeholder: 'Например, Паста карбонара', autofocus: true, required: true
+      });
+      var priceField = UI.field({
+        label: 'Цена', name: 'price', type: 'number', min: '0', step: '1',
+        inputmode: 'decimal', value: dish ? dish.price : '', required: true
+      });
+      var categoryField = UI.field({
+        label: 'Категория', name: 'category', value: dish ? dish.category : '',
+        list: listId, placeholder: 'Горячее', hint: 'Можно выбрать из списка или ввести новую'
+      });
+      var statusField = UI.field({
+        label: 'Статус', name: 'status', type: 'select',
+        value: dish ? dish.status : 'active',
+        options: [
+          { value: 'active', label: 'Активно — в продаже' },
+          { value: 'stop', label: 'Стоп-лист — недоступно' }
+        ]
+      });
+      var descriptionField = UI.field({
+        label: 'Описание', name: 'description', type: 'textarea',
+        value: dish ? dish.description : '', placeholder: 'Состав, вес, особенности подачи'
+      });
+
+      var datalist = el('datalist', { id: listId });
+      categories.forEach(function (name) { datalist.appendChild(el('option', { value: name })); });
+
+      var errorBox = el('div', { class: 'form-error', hidden: true });
+
+      var dialog = UI.modal({
+        title: dish ? 'Редактирование блюда' : 'Новое блюдо',
+        body: el('div', { class: 'form' }, [
+          errorBox, datalist, nameField,
+          el('div', { class: 'form-row' }, [priceField, categoryField]),
+          statusField, descriptionField
+        ]),
+        actions: [
+          { label: 'Отмена', kind: 'ghost' },
+          {
+            label: dish ? 'Сохранить' : 'Добавить',
+            kind: 'primary',
+            onClick: function (ctx) {
+              var payload = {
+                name: nameField.input.value,
+                price: priceField.input.value,
+                category: categoryField.input.value,
+                status: statusField.input.value,
+                description: descriptionField.input.value
+              };
+              var action = dish
+                ? Store.menu.update(dish.id, payload)
+                : Store.menu.create(payload);
+
+              action.then(function (saved) {
+                ctx.close();
+                UI.toast(dish ? 'Блюдо обновлено' : 'Блюдо «' + saved.name + '» добавлено', 'ok');
+                syncCartWithMenu();
+                return refresh(container);
+              }).catch(function (err) {
+                errorBox.textContent = err.message;
+                errorBox.hidden = false;
+              });
+            }
+          }
+        ]
+      });
+      return dialog;
+    });
+  }
+
+  function confirmDelete(container, dish) {
+    UI.confirm({
+      title: 'Удалить блюдо?',
+      text: '«' + dish.name + '» будет удалено из меню. Отменить действие нельзя.',
+      confirmLabel: 'Удалить'
+    }).then(function (confirmed) {
+      if (!confirmed) return;
+      Store.menu.remove(dish.id)
+        .then(function () {
+          state.cart = state.cart.filter(function (line) { return line.id !== dish.id; });
+          clampSpend();
+          UI.toast('Блюдо удалено', 'ok');
+          return refresh(container);
+        })
+        .catch(function (err) { UI.toast(err.message, 'error'); });
+    });
+  }
+
+  /** Цена в заказе не должна разъезжаться с ценой в меню после правки. */
+  function syncCartWithMenu() {
+    return Store.menu.list().then(function (dishes) {
+      var byId = {};
+      dishes.forEach(function (d) { byId[d.id] = d; });
+      state.cart = state.cart
+        .filter(function (line) { return byId[line.id]; })
+        .map(function (line) {
+          line.name = byId[line.id].name;
+          line.price = byId[line.id].price;
+          return line;
+        });
+      clampSpend();
+    });
+  }
+
+  /* ──────────────────────── панель заказа ───────────────────────── */
+
+  function buildOrderPanel(container, meta, customer) {
+    var panel = el('aside', {
+      class: 'order' + (state.drawerOpen ? ' is-open' : ''),
+      'aria-label': 'Текущий заказ'
+    });
+
+    panel.appendChild(el('div', { class: 'order__head' }, [
+      el('h2', { class: 'order__title' }, [UI.icon(ICONS.cart, 18), 'Заказ']),
+      el('button', {
+        class: 'icon-btn order__close', type: 'button', 'aria-label': 'Свернуть заказ',
+        onclick: function () { state.drawerOpen = false; refresh(container); }
+      }, [UI.icon('<path d="M18 6 6 18M6 6l12 12"/>', 18)])
+    ]));
+
+    if (!state.cart.length) {
+      panel.appendChild(el('p', { class: 'order__empty', text: 'Нажмите на блюдо, чтобы добавить его в заказ.' }));
+      return panel;
+    }
+
+    var lines = el('ul', { class: 'order__lines' });
+    state.cart.forEach(function (line) {
+      lines.appendChild(el('li', { class: 'order__line' }, [
+        el('div', { class: 'order__line-main' }, [
+          el('span', { class: 'order__line-name', text: line.name }),
+          el('span', { class: 'order__line-price', text: UI.money(line.price * line.qty) })
+        ]),
+        el('div', { class: 'stepper' }, [
+          el('button', {
+            class: 'stepper__btn', type: 'button', 'aria-label': 'Убрать одну порцию',
+            onclick: function () { changeQty(line.id, -1); refresh(container); }
+          }, '−'),
+          el('span', { class: 'stepper__value', text: String(line.qty) }),
+          el('button', {
+            class: 'stepper__btn', type: 'button', 'aria-label': 'Добавить порцию',
+            onclick: function () { changeQty(line.id, 1); refresh(container); }
+          }, '+')
+        ])
+      ]));
+    });
+    panel.appendChild(lines);
+
+    panel.appendChild(buildGuestBlock(container, customer));
+
+    var total = cartTotal();
+    var payable = Math.max(0, total - state.spend);
+    var earn = customer ? Math.floor(payable * (Number(meta.bonusRate) || 0) / 100) : 0;
+
+    var totals = el('div', { class: 'order__totals' }, [
+      totalRow('Позиций', String(state.cart.length) + ' · ' + cartUnits() + ' шт'),
+      totalRow('Сумма', UI.money(total)),
+      state.spend ? totalRow('Списание бонусов', '−' + UI.num(state.spend), 'is-minus') : null,
+      totalRow('К оплате', UI.money(payable), 'is-total'),
+      customer ? totalRow('Начислим бонусов', '+' + UI.num(earn) + ' (' + meta.bonusRate + '%)', 'is-plus') : null
+    ]);
+    panel.appendChild(totals);
+
+    panel.appendChild(el('div', { class: 'order__actions' }, [
+      el('button', {
+        class: 'btn btn--ghost', type: 'button',
+        onclick: function () { resetCart(); refresh(container); }
+      }, 'Очистить'),
+      el('button', {
+        class: 'btn btn--primary', type: 'button',
+        onclick: function (event) { submit(container, event.currentTarget); }
+      }, 'Провести заказ')
+    ]));
+
+    return panel;
+  }
+
+  function totalRow(label, value, modifier) {
+    return el('div', { class: 'order__total-row' + (modifier ? ' ' + modifier : '') }, [
+      el('span', { text: label }),
+      el('strong', { text: value })
+    ]);
+  }
+
+  /* ───────────────────── привязка гостя к заказу ────────────────── */
+
+  function buildGuestBlock(container, customer) {
+    var block = el('div', { class: 'order__guest' });
+
+    if (customer) {
+      var balance = Number(customer.bonus) || 0;
+      var maxSpend = Math.min(balance, Math.floor(cartTotal()));
+
+      block.appendChild(el('div', { class: 'guest-chip' }, [
+        el('div', {}, [
+          el('div', { class: 'guest-chip__name', text: customer.name }),
+          el('div', { class: 'guest-chip__meta', text: UI.phone(customer.phone) + ' · ' + UI.num(balance) + ' бонусов' })
+        ]),
+        el('button', {
+          class: 'icon-btn', type: 'button', 'aria-label': 'Отвязать гостя',
+          onclick: function () {
+            state.customerId = null;
+            state.spend = 0;
+            refresh(container);
+          }
+        }, [UI.icon('<path d="M18 6 6 18M6 6l12 12"/>', 16)])
+      ]));
+
+      var spendInput = el('input', {
+        class: 'input',
+        type: 'number', min: '0', max: String(maxSpend), step: '1',
+        inputmode: 'numeric',
+        value: String(state.spend),
+        'aria-label': 'Списать бонусов',
+        disabled: maxSpend <= 0,
+        onchange: function (event) {
+          state.spend = Number(event.target.value) || 0;
+          clampSpend(customer);
+          refresh(container);
+        }
+      });
+
+      block.appendChild(el('div', { class: 'spend-row' }, [
+        el('span', { class: 'spend-row__label', text: 'Списать бонусов' }),
+        spendInput,
+        el('button', {
+          class: 'btn btn--ghost btn--sm', type: 'button', disabled: maxSpend <= 0,
+          onclick: function () {
+            state.spend = maxSpend;
+            refresh(container);
+          }
+        }, 'Максимум')
+      ]));
+
+      if (maxSpend <= 0) {
+        block.appendChild(el('p', { class: 'order__hint', text: 'Бонусов для списания нет.' }));
+      }
+      return block;
+    }
+
+    var results = el('div', { class: 'guest-results' });
+    var input = el('input', {
+      class: 'input',
+      type: 'search',
+      placeholder: 'Телефон гостя',
+      inputmode: 'tel',
+      'aria-label': 'Найти гостя по телефону',
+      oninput: UI.debounce(function (event) {
+        var value = event.target.value;
+        UI.clear(results);
+        if (String(value).replace(/\D+/g, '').length < 3) return;
+
+        Store.customers.findByPhone(value).then(function (found) {
+          if (!found.length) {
+            results.appendChild(el('p', { class: 'order__hint', text: 'Гость не найден. Заведите его в разделе «Лояльность».' }));
+            return;
+          }
+          found.slice(0, 5).forEach(function (guest) {
+            results.appendChild(el('button', {
+              class: 'guest-result', type: 'button',
+              onclick: function () {
+                state.customerId = guest.id;
+                state.spend = 0;
+                refresh(container);
+              }
+            }, [
+              el('span', { class: 'guest-result__name', text: guest.name }),
+              el('span', { class: 'guest-result__meta', text: UI.phone(guest.phone) + ' · ' + UI.num(guest.bonus) + ' б.' })
+            ]));
+          });
+        });
+      }, 250)
+    });
+
+    block.appendChild(el('div', { class: 'field' }, [
+      el('span', { class: 'field__label', text: 'Гость (необязательно)' }),
+      input
+    ]));
+    block.appendChild(results);
+    return block;
+  }
+
+  /* ─────────────────────── проведение заказа ────────────────────── */
+
+  function submit(container, button) {
+    if (!state.cart.length) return;
+    button.disabled = true;
+
+    Store.submitOrder({
+      items: state.cart,
+      customerId: state.customerId,
+      spend: state.spend
+    })
+      .then(function (receipt) {
+        var message = 'Заказ проведён на ' + UI.money(receipt.payable);
+        if (receipt.customer) {
+          message += ' · ' + receipt.customer.name + ': +' + UI.num(receipt.earn) + ' бонусов';
+        }
+        resetCart();
+        UI.toast(message, 'ok');
+        return refresh(container);
+      })
+      .catch(function (err) {
+        button.disabled = false;
+        UI.toast(err.message, 'error');
+      });
+  }
+
+  /* ─────────────── плавающая кнопка заказа (мобильные) ───────────── */
+
+  function buildCartPill(container) {
+    return el('button', {
+      class: 'cart-pill' + (state.drawerOpen ? ' is-hidden' : ''),
+      type: 'button',
+      onclick: function () { state.drawerOpen = true; refresh(container); }
+    }, [
+      UI.icon(ICONS.cart, 18),
+      el('span', { text: cartUnits() + ' ' + UI.plural(cartUnits(), 'позиция', 'позиции', 'позиций') }),
+      el('strong', { text: UI.money(cartTotal()) })
+    ]);
+  }
+
+  /* ──────────────────────── регистрация модуля ──────────────────── */
+
+  global.renderMenu = renderMenu;
+  global.APP_MODULES = global.APP_MODULES || {};
+  global.APP_MODULES.menu = {
+    id: 'menu',
+    title: 'Меню',
+    icon: ICONS.dish,
+    render: renderMenu
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * loyalty.js — модуль «Программа лояльности».
+ *
+ * Список гостей (имя, телефон, баланс бонусов, история визитов),
+ * поиск по телефону, ручное начисление и списание бонусов.
+ *
+ * Точка входа — renderLoyalty(container).
+ */
+(function (global) {
+  'use strict';
+
+  var el = UI.el;
+
+  var state = {
+    query: '',
+    sort: 'bonus',      // 'bonus' | 'name' | 'recent'
+    expandedId: null    // у какого гостя раскрыта история визитов
+  };
+
+  var ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    users: '<path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 20v-2a4 4 0 0 0-3-3.9"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+    up: '<path d="m5 12 7-7 7 7"/><path d="M12 5v14"/>',
+    down: '<path d="m19 12-7 7-7-7"/><path d="M12 19V5"/>'
+  };
+
+  var KIND_LABEL = {
+    order: 'Заказ',
+    accrual: 'Начисление',
+    redeem: 'Списание'
+  };
+
+  /* ──────────────────────────── точка входа ─────────────────────── */
+
+  function renderLoyalty(container) {
+    return Promise.all([Store.customers.list(), Store.meta.get()]).then(function (result) {
+      var customers = result[0];
+      var meta = result[1];
+
+      UI.clear(container);
+      container.appendChild(buildHead(container, customers, meta));
+      container.appendChild(buildToolbar(container));
+      container.appendChild(buildList(container, filterAndSort(customers)));
+    });
+  }
+
+  function refresh(container) { return renderLoyalty(container); }
+
+  /* ────────────────────────────── шапка ─────────────────────────── */
+
+  function buildHead(container, customers, meta) {
+    var totalBonus = customers.reduce(function (sum, c) { return sum + (Number(c.bonus) || 0); }, 0);
+
+    return UI.pageHead(
+      'Программа лояльности',
+      customers.length
+        ? customers.length + ' ' + UI.plural(customers.length, 'гость', 'гостя', 'гостей') +
+          ' · ' + UI.num(totalBonus) + ' бонусов на балансах · начисление ' + meta.bonusRate + '%'
+        : 'Гостей пока нет',
+      [
+        el('button', {
+          class: 'btn btn--primary', type: 'button',
+          onclick: function () { openGuestForm(container, null); }
+        }, [UI.icon(ICONS.plus, 16), 'Добавить гостя'])
+      ]
+    );
+  }
+
+  /* ───────────────────────────── тулбар ─────────────────────────── */
+
+  function buildToolbar(container) {
+    var search = el('input', {
+      class: 'input search__input',
+      type: 'search',
+      inputmode: 'tel',
+      placeholder: 'Поиск по телефону или имени',
+      value: state.query,
+      'aria-label': 'Поиск гостя',
+      oninput: UI.debounce(function (event) {
+        state.query = event.target.value;
+        refresh(container).then(function () {
+          var next = container.querySelector('.search__input');
+          if (next) {
+            next.focus();
+            next.setSelectionRange(next.value.length, next.value.length);
+          }
+        });
+      }, 220)
+    });
+
+    var sort = el('select', {
+      class: 'input input--compact',
+      'aria-label': 'Сортировка',
+      onchange: function (event) {
+        state.sort = event.target.value;
+        refresh(container);
+      }
+    }, [
+      el('option', { value: 'bonus', selected: state.sort === 'bonus' }, 'По балансу'),
+      el('option', { value: 'name', selected: state.sort === 'name' }, 'По имени'),
+      el('option', { value: 'recent', selected: state.sort === 'recent' }, 'По дате добавления')
+    ]);
+
+    return el('div', { class: 'toolbar' }, [
+      el('div', { class: 'search' }, [UI.icon(ICONS.search, 16), search]),
+      el('div', { class: 'toolbar__spacer' }),
+      sort
+    ]);
+  }
+
+  /* ─────────────────────── фильтрация и сортировка ──────────────── */
+
+  function filterAndSort(customers) {
+    var raw = state.query.trim();
+    var digits = raw.replace(/\D+/g, '');
+    var text = raw.toLowerCase();
+
+    var filtered = customers.filter(function (customer) {
+      if (!raw) return true;
+      if (digits && String(customer.phone || '').indexOf(digits) !== -1) return true;
+      return String(customer.name || '').toLowerCase().indexOf(text) !== -1;
+    });
+
+    return filtered.sort(function (a, b) {
+      if (state.sort === 'name') return String(a.name).localeCompare(String(b.name), 'ru');
+      if (state.sort === 'recent') return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+      return (Number(b.bonus) || 0) - (Number(a.bonus) || 0);
+    });
+  }
+
+  /* ──────────────────────── список гостей ───────────────────────── */
+
+  function buildList(container, customers) {
+    if (!customers.length) {
+      return UI.empty({
+        icon: ICONS.users,
+        title: state.query ? 'Гость не найден' : 'В программе пока нет гостей',
+        text: state.query
+          ? 'Проверьте номер телефона или очистите поиск.'
+          : 'Добавьте гостя — он сможет копить и тратить бонусы при заказе.',
+        action: state.query ? null : el('button', {
+          class: 'btn btn--primary', type: 'button',
+          onclick: function () { openGuestForm(container, null); }
+        }, 'Добавить гостя')
+      });
+    }
+
+    var list = el('div', { class: 'guest-list' });
+    customers.forEach(function (customer) { list.appendChild(guestCard(container, customer)); });
+    return list;
+  }
+
+  function guestCard(container, customer) {
+    var visits = Array.isArray(customer.visits) ? customer.visits : [];
+    var expanded = state.expandedId === customer.id;
+    var lastVisit = visits[0];
+
+    var card = el('article', { class: 'guest' + (expanded ? ' is-expanded' : '') }, [
+      el('div', { class: 'guest__main' }, [
+        el('div', { class: 'guest__id' }, [
+          el('div', { class: 'guest__name', text: customer.name }),
+          el('div', { class: 'guest__phone', text: UI.phone(customer.phone) }),
+          customer.note ? el('div', { class: 'guest__note', text: customer.note }) : null
+        ]),
+        el('div', { class: 'guest__balance' }, [
+          el('div', { class: 'guest__balance-value', text: UI.num(customer.bonus) }),
+          el('div', { class: 'guest__balance-label', text: 'бонусов' })
+        ]),
+        el('div', { class: 'guest__stats' }, [
+          el('div', { text: visits.length + ' ' + UI.plural(visits.length, 'операция', 'операции', 'операций') }),
+          el('div', { class: 'muted', text: lastVisit ? 'последняя ' + UI.dateTime(lastVisit.ts) : 'операций не было' })
+        ]),
+        el('div', { class: 'guest__actions' }, [
+          el('button', {
+            class: 'btn btn--sm btn--soft', type: 'button',
+            onclick: function () { openBonusForm(container, customer, 'accrual'); }
+          }, 'Начислить'),
+          el('button', {
+            class: 'btn btn--sm btn--ghost', type: 'button',
+            disabled: (Number(customer.bonus) || 0) <= 0,
+            onclick: function () { openBonusForm(container, customer, 'redeem'); }
+          }, 'Списать'),
+          el('button', {
+            class: 'icon-btn', type: 'button', title: 'Редактировать', 'aria-label': 'Редактировать гостя',
+            onclick: function () { openGuestForm(container, customer); }
+          }, [UI.icon(ICONS.edit, 16)]),
+          el('button', {
+            class: 'icon-btn icon-btn--danger', type: 'button', title: 'Удалить', 'aria-label': 'Удалить гостя',
+            onclick: function () { confirmDelete(container, customer); }
+          }, [UI.icon(ICONS.trash, 16)])
+        ])
+      ]),
+      el('button', {
+        class: 'guest__toggle', type: 'button',
+        'aria-expanded': expanded ? 'true' : 'false',
+        onclick: function () {
+          state.expandedId = expanded ? null : customer.id;
+          refresh(container);
+        }
+      }, [
+        el('span', { text: expanded ? 'Скрыть историю визитов' : 'История визитов' }),
+        UI.icon(expanded ? ICONS.up : ICONS.down, 14)
+      ])
+    ]);
+
+    if (expanded) card.appendChild(visitHistory(visits));
+    return card;
+  }
+
+  function visitHistory(visits) {
+    if (!visits.length) {
+      return el('div', { class: 'history' }, [
+        el('p', { class: 'muted', text: 'Пока ни одной операции. Проведите заказ в разделе «Меню» или начислите бонусы вручную.' })
+      ]);
+    }
+
+    var table = el('table', { class: 'table' }, [
+      el('thead', {}, el('tr', {}, [
+        el('th', {}, 'Дата'),
+        el('th', {}, 'Тип'),
+        el('th', { class: 'ta-right' }, 'Чек'),
+        el('th', { class: 'ta-right' }, 'Бонусы'),
+        el('th', { class: 'ta-right' }, 'Баланс'),
+        el('th', {}, 'Комментарий')
+      ]))
+    ]);
+
+    var body = el('tbody');
+    visits.slice(0, 25).forEach(function (visit) {
+      var delta = (Number(visit.earn) || 0) - (Number(visit.spend) || 0);
+      body.appendChild(el('tr', {}, [
+        el('td', { text: UI.dateTime(visit.ts) }),
+        el('td', {}, [el('span', { class: 'badge badge--kind', text: KIND_LABEL[visit.kind] || visit.kind })]),
+        el('td', { class: 'ta-right', text: visit.check ? UI.money(visit.check) : '—' }),
+        el('td', {
+          class: 'ta-right ' + (delta > 0 ? 'is-plus' : (delta < 0 ? 'is-minus' : '')),
+          text: (delta > 0 ? '+' : '') + UI.num(delta)
+        }),
+        el('td', { class: 'ta-right', text: UI.num(visit.balanceAfter) }),
+        el('td', { class: 'muted', text: visit.note || (visit.items && visit.items.length
+          ? visit.items.map(function (i) { return i.name + '×' + i.qty; }).join(', ')
+          : '—') })
+      ]));
+    });
+    table.appendChild(body);
+
+    var history = el('div', { class: 'history' }, [el('div', { class: 'table-scroll' }, table)]);
+    if (visits.length > 25) {
+      history.appendChild(el('p', { class: 'muted', text: 'Показаны последние 25 из ' + visits.length + ' операций.' }));
+    }
+    return history;
+  }
+
+  /* ────────────────────────── формы гостя ───────────────────────── */
+
+  function openGuestForm(container, customer) {
+    var nameField = UI.field({
+      label: 'Имя', name: 'name', value: customer ? customer.name : '',
+      placeholder: 'Анна Ковалёва', autofocus: true, required: true
+    });
+    var phoneField = UI.field({
+      label: 'Телефон', name: 'phone', type: 'tel', inputmode: 'tel',
+      value: customer ? UI.phone(customer.phone) : '',
+      placeholder: '+7 (999) 123-45-67',
+      hint: 'Телефон — идентификатор гостя, он должен быть уникальным'
+    });
+    var noteField = UI.field({
+      label: 'Заметка', name: 'note', value: customer ? customer.note : '',
+      placeholder: 'Предпочтения, аллергии, стол'
+    });
+    var bonusField = customer ? null : UI.field({
+      label: 'Стартовый баланс', name: 'bonus', type: 'number', min: '0', step: '1',
+      inputmode: 'numeric', value: '0'
+    });
+
+    var errorBox = el('div', { class: 'form-error', hidden: true });
+
+    UI.modal({
+      title: customer ? 'Редактирование гостя' : 'Новый гость',
+      body: el('div', { class: 'form' }, [
+        errorBox, nameField, phoneField, noteField, bonusField
+      ]),
+      actions: [
+        { label: 'Отмена', kind: 'ghost' },
+        {
+          label: customer ? 'Сохранить' : 'Добавить',
+          kind: 'primary',
+          onClick: function (ctx) {
+            var payload = {
+              name: nameField.input.value,
+              phone: phoneField.input.value,
+              note: noteField.input.value
+            };
+            if (bonusField) payload.bonus = bonusField.input.value;
+
+            var action = customer
+              ? Store.customers.update(customer.id, payload)
+              : Store.customers.create(payload);
+
+            action.then(function (saved) {
+              ctx.close();
+              UI.toast(customer ? 'Данные гостя обновлены' : 'Гость «' + saved.name + '» добавлен', 'ok');
+              return refresh(container);
+            }).catch(function (err) {
+              errorBox.textContent = err.message;
+              errorBox.hidden = false;
+            });
+          }
+        }
+      ]
+    });
+  }
+
+  function openBonusForm(container, customer, mode) {
+    var isAccrual = mode === 'accrual';
+    var balance = Number(customer.bonus) || 0;
+
+    var pointsField = UI.field({
+      label: isAccrual ? 'Сколько начислить' : 'Сколько списать',
+      name: 'points', type: 'number', min: '1', step: '1', inputmode: 'numeric',
+      value: '', autofocus: true, required: true,
+      hint: isAccrual ? 'Текущий баланс: ' + UI.num(balance) : 'Доступно к списанию: ' + UI.num(balance)
+    });
+    if (!isAccrual) pointsField.input.max = String(balance);
+
+    var noteField = UI.field({
+      label: 'Комментарий', name: 'note',
+      placeholder: isAccrual ? 'Компенсация, акция, день рождения' : 'Оплата бонусами'
+    });
+
+    var errorBox = el('div', { class: 'form-error', hidden: true });
+
+    UI.modal({
+      title: (isAccrual ? 'Начисление бонусов' : 'Списание бонусов') + ' · ' + customer.name,
+      body: el('div', { class: 'form' }, [errorBox, pointsField, noteField]),
+      actions: [
+        { label: 'Отмена', kind: 'ghost' },
+        {
+          label: isAccrual ? 'Начислить' : 'Списать',
+          kind: 'primary',
+          onClick: function (ctx) {
+            var points = Math.round(Number(pointsField.input.value));
+            if (!isFinite(points) || points <= 0) {
+              errorBox.textContent = 'Укажите положительное количество бонусов.';
+              errorBox.hidden = false;
+              return;
+            }
+
+            var action = isAccrual
+              ? Store.customers.accrue(customer.id, points, noteField.input.value)
+              : Store.customers.redeem(customer.id, points, noteField.input.value);
+
+            action.then(function (updated) {
+              ctx.close();
+              UI.toast(
+                (isAccrual ? 'Начислено ' : 'Списано ') + UI.num(points) +
+                ' · баланс ' + UI.num(updated.bonus),
+                'ok'
+              );
+              return refresh(container);
+            }).catch(function (err) {
+              errorBox.textContent = err.message;
+              errorBox.hidden = false;
+            });
+          }
+        }
+      ]
+    });
+  }
+
+  function confirmDelete(container, customer) {
+    UI.confirm({
+      title: 'Удалить гостя?',
+      text: '«' + customer.name + '» и вся история визитов будут удалены. Отменить действие нельзя.',
+      confirmLabel: 'Удалить'
+    }).then(function (confirmed) {
+      if (!confirmed) return;
+      Store.customers.remove(customer.id)
+        .then(function () {
+          UI.toast('Гость удалён', 'ok');
+          return refresh(container);
+        })
+        .catch(function (err) { UI.toast(err.message, 'error'); });
+    });
+  }
+
+  /* ──────────────────────── регистрация модуля ──────────────────── */
+
+  global.renderLoyalty = renderLoyalty;
+  global.APP_MODULES = global.APP_MODULES || {};
+  global.APP_MODULES.loyalty = {
+    id: 'loyalty',
+    title: 'Лояльность',
+    icon: ICONS.users,
+    render: renderLoyalty
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * analytics.js — модуль «Аналитика».
+ *
+ * Считает всё из localStorage: счётчики по гостям и меню, график активности
+ * за последние 7 дней (по analytics_events) и топ-3 блюда.
+ *
+ * ПРОТОТИП: если событий ещё нет, график показывает демо-данные, а топ-3
+ * блюд захардкожен — оба места помечены в интерфейсе и собраны здесь,
+ * чтобы их было легко заменить на реальный запрос к API.
+ *
+ * Точка входа — renderAnalytics(container).
+ */
+(function (global) {
+  'use strict';
+
+  var el = UI.el;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  var ICONS = {
+    chart: '<path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 12v6"/>',
+    star: '<path d="m12 3 2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z"/>'
+  };
+
+  /* ── ЗАГЛУШКА №1: топ-3 популярных блюда (по ТЗ — захардкожено) ── */
+  var TOP_DISHES = [
+    { name: 'Паста карбонара', orders: 128, share: 100 },
+    { name: 'Стейк рибай', orders: 96, share: 75 },
+    { name: 'Цезарь с цыплёнком', orders: 74, share: 58 }
+  ];
+
+  /* ── ЗАГЛУШКА №2: демо-ряд для графика, если событий ещё нет ───── */
+  var demoSeriesCache = null;
+
+  function demoSeries(days) {
+    if (demoSeriesCache) return demoSeriesCache;
+    // Детерминированный ГПСЧ: ряд не «прыгает» при каждой перерисовке.
+    var seed = 20260727;
+    function random() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+    demoSeriesCache = days.map(function () { return 6 + Math.round(random() * 22); });
+    return demoSeriesCache;
+  }
+
+  /* ──────────────────────────── точка входа ─────────────────────── */
+
+  function renderAnalytics(container) {
+    return Promise.all([
+      Store.customers.list(),
+      Store.menu.list(),
+      Store.events.list()
+    ]).then(function (result) {
+      var customers = result[0];
+      var dishes = result[1];
+      var events = result[2];
+
+      var week = buildWeek(events);
+      var stats = buildStats(customers, dishes, events);
+
+      UI.clear(container);
+      container.appendChild(UI.pageHead(
+        'Аналитика',
+        'Считается по данным из localStorage: ' + events.length +
+        ' ' + UI.plural(events.length, 'событие', 'события', 'событий') + ' в логе'
+      ));
+
+      container.appendChild(buildTiles(stats));
+
+      container.appendChild(el('div', { class: 'analytics-grid' }, [
+        buildChartCard(week),
+        buildTopDishesCard()
+      ]));
+
+      container.appendChild(buildEventsCard(container, events));
+    });
+  }
+
+  /* ─────────────────────────── подсчёты ─────────────────────────── */
+
+  function startOfDay(date) {
+    var copy = new Date(date);
+    copy.setHours(0, 0, 0, 0);
+    return copy;
+  }
+
+  /** Последние 7 дней, включая сегодня: [{ date, label, count, orders, revenue }] */
+  function buildWeek(events) {
+    var today = startOfDay(new Date());
+    var days = [];
+
+    for (var offset = 6; offset >= 0; offset--) {
+      var date = new Date(today);
+      date.setDate(today.getDate() - offset);
+      days.push({ date: date, label: UI.dateShort(date), count: 0, orders: 0, revenue: 0 });
+    }
+
+    var firstMs = days[0].date.getTime();
+    events.forEach(function (event) {
+      var ts = new Date(event.ts).getTime();
+      if (isNaN(ts) || ts < firstMs) return;
+      var index = Math.floor((startOfDay(new Date(ts)).getTime() - firstMs) / 86400000);
+      if (index < 0 || index >= days.length) return;
+
+      days[index].count += 1;
+      if (event.type === 'order.create') {
+        days[index].orders += 1;
+        days[index].revenue += Number(event.payload && event.payload.payable) || 0;
+      }
+    });
+
+    var real = days.some(function (day) { return day.count > 0; });
+    if (!real) {
+      var demo = demoSeries(days);
+      days.forEach(function (day, index) { day.count = demo[index]; });
+    }
+
+    return { days: days, isDemo: !real };
+  }
+
+  function buildStats(customers, dishes, events) {
+    var weekAgo = Date.now() - 7 * 86400000;
+    var orders = events.filter(function (event) {
+      return event.type === 'order.create' && new Date(event.ts).getTime() >= weekAgo;
+    });
+
+    var revenue = orders.reduce(function (sum, event) {
+      return sum + (Number(event.payload && event.payload.payable) || 0);
+    }, 0);
+
+    return {
+      customers: customers.length,
+      bonuses: customers.reduce(function (sum, c) { return sum + (Number(c.bonus) || 0); }, 0),
+      dishes: dishes.length,
+      active: dishes.filter(function (d) { return d.status !== 'stop'; }).length,
+      stopped: dishes.filter(function (d) { return d.status === 'stop'; }).length,
+      orders: orders.length,
+      revenue: revenue,
+      average: orders.length ? revenue / orders.length : 0
+    };
+  }
+
+  /* ────────────────────────── плитки-счётчики ───────────────────── */
+
+  function buildTiles(stats) {
+    var grid = el('div', { class: 'tiles' });
+
+    [
+      { label: 'Гостей в системе', value: UI.num(stats.customers), hint: UI.num(stats.bonuses) + ' бонусов на балансах' },
+      { label: 'Блюд в меню', value: UI.num(stats.dishes), hint: stats.active + ' в продаже · ' + stats.stopped + ' в стопе' },
+      { label: 'Заказов за 7 дней', value: UI.num(stats.orders), hint: 'Проведено через раздел «Меню»' },
+      { label: 'Выручка за 7 дней', value: UI.money(stats.revenue), hint: 'Средний чек ' + UI.money(stats.average) }
+    ].forEach(function (tile) {
+      grid.appendChild(el('div', { class: 'tile' }, [
+        el('div', { class: 'tile__label', text: tile.label }),
+        el('div', { class: 'tile__value', text: tile.value }),
+        el('div', { class: 'tile__hint', text: tile.hint })
+      ]));
+    });
+
+    return grid;
+  }
+
+  /* ─────────────────────── график активности ────────────────────── */
+
+  function svg(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, attrs[key]);
+    });
+    return node;
+  }
+
+  /** Столбик со скруглённой верхушкой, посаженный на базовую линию. */
+  function barPath(x, y, width, height, radius) {
+    var r = Math.min(radius, width / 2, height);
+    return 'M' + x + ' ' + (y + height) +
+      'V' + (y + r) +
+      'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + (-r) +
+      'h' + (width - 2 * r) +
+      'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r +
+      'V' + (y + height) + 'Z';
+  }
+
+  function buildChartCard(week) {
+    var days = week.days;
+    var values = days.map(function (day) { return day.count; });
+    var peak = Math.max.apply(null, values.concat([1]));
+    var scaleMax = Math.max(1, Math.ceil(peak * 1.15));
+
+    var W = 720, H = 260;
+    var PAD = { t: 30, r: 12, b: 36, l: 12 };
+    var plotW = W - PAD.l - PAD.r;
+    var plotH = H - PAD.t - PAD.b;
+    var band = plotW / days.length;
+    var barW = Math.min(64, band - 18);   // ≥ 2px зазора между столбиками
+    var baseline = PAD.t + plotH;
+
+    var chart = svg('svg', {
+      viewBox: '0 0 ' + W + ' ' + H,
+      class: 'chart',
+      role: 'img',
+      'aria-label': 'Активность за последние 7 дней: ' + days.map(function (day) {
+        return day.label + ' — ' + day.count;
+      }).join(', ')
+    });
+
+    // Рецессивная сетка
+    [0, 0.5, 1].forEach(function (ratio) {
+      var y = baseline - plotH * ratio;
+      chart.appendChild(svg('line', {
+        x1: PAD.l, x2: W - PAD.r, y1: y, y2: y,
+        class: ratio === 0 ? 'chart__axis' : 'chart__grid'
+      }));
+    });
+
+    var tooltip = el('div', { class: 'chart-tip', hidden: true });
+
+    days.forEach(function (day, index) {
+      var x = PAD.l + band * index + (band - barW) / 2;
+      var height = Math.round(plotH * (day.count / scaleMax));
+      var y = baseline - height;
+
+      if (height > 0) {
+        chart.appendChild(svg('path', { d: barPath(x, y, barW, height, 4), class: 'chart__bar' }));
+      }
+
+      var label = svg('text', {
+        x: x + barW / 2, y: y - 9, class: 'chart__value', 'text-anchor': 'middle'
+      });
+      label.textContent = String(day.count);
+      chart.appendChild(label);
+
+      var axisLabel = svg('text', {
+        x: x + barW / 2, y: baseline + 22, class: 'chart__label', 'text-anchor': 'middle'
+      });
+      axisLabel.textContent = day.label;
+      chart.appendChild(axisLabel);
+
+      // Прозрачная зона наведения шире самого столбика
+      var hit = svg('rect', {
+        x: PAD.l + band * index, y: PAD.t, width: band, height: plotH,
+        fill: 'transparent', class: 'chart__hit'
+      });
+      hit.addEventListener('mouseenter', function () {
+        UI.clear(tooltip);
+        UI.append(tooltip, [
+          el('strong', { text: day.label }),
+          el('span', { text: day.count + ' ' + UI.plural(day.count, 'событие', 'события', 'событий') }),
+          week.isDemo ? null : el('span', {
+            class: 'muted',
+            text: day.orders + ' ' + UI.plural(day.orders, 'заказ', 'заказа', 'заказов') +
+              (day.revenue ? ' · ' + UI.money(day.revenue) : '')
+          })
+        ]);
+        tooltip.hidden = false;
+        tooltip.style.left = ((PAD.l + band * index + band / 2) / W * 100) + '%';
+      });
+      hit.addEventListener('mouseleave', function () { tooltip.hidden = true; });
+      chart.appendChild(hit);
+    });
+
+    var card = el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title' }, [UI.icon(ICONS.chart, 18), 'Активность за 7 дней']),
+        week.isDemo
+          ? el('span', { class: 'badge badge--demo', text: 'демо-данные' })
+          : el('span', { class: 'card__hint', text: 'событий в системе' })
+      ]),
+      el('div', { class: 'chart-wrap' }, [chart, tooltip]),
+      buildChartTable(days)
+    ]);
+
+    if (week.isDemo) {
+      card.appendChild(el('p', {
+        class: 'card__note',
+        text: 'Реальных событий за период нет — показан случайный ряд-заглушка. Проведите заказ в разделе «Меню», и график начнёт считать по факту.'
+      }));
+    }
+
+    return card;
+  }
+
+  /** Табличное представление того же ряда — доступность и печать. */
+  function buildChartTable(days) {
+    var table = el('table', { class: 'table' }, [
+      el('thead', {}, el('tr', {}, [
+        el('th', {}, 'День'),
+        el('th', { class: 'ta-right' }, 'Событий'),
+        el('th', { class: 'ta-right' }, 'Заказов'),
+        el('th', { class: 'ta-right' }, 'Выручка')
+      ]))
+    ]);
+
+    var body = el('tbody');
+    days.forEach(function (day) {
+      body.appendChild(el('tr', {}, [
+        el('td', { text: day.label }),
+        el('td', { class: 'ta-right', text: UI.num(day.count) }),
+        el('td', { class: 'ta-right', text: UI.num(day.orders) }),
+        el('td', { class: 'ta-right', text: day.revenue ? UI.money(day.revenue) : '—' })
+      ]));
+    });
+    table.appendChild(body);
+
+    return el('details', { class: 'details' }, [
+      el('summary', {}, 'Показать таблицей'),
+      el('div', { class: 'table-scroll' }, table)
+    ]);
+  }
+
+  /* ────────────────────────── топ-3 блюда ───────────────────────── */
+
+  function buildTopDishesCard() {
+    var list = el('ol', { class: 'top-list' });
+
+    TOP_DISHES.forEach(function (dish, index) {
+      list.appendChild(el('li', { class: 'top-item' }, [
+        el('span', { class: 'top-item__rank', text: String(index + 1) }),
+        el('div', { class: 'top-item__body' }, [
+          el('div', { class: 'top-item__row' }, [
+            el('span', { class: 'top-item__name', text: dish.name }),
+            el('span', { class: 'top-item__value', text: dish.orders + ' зак.' })
+          ]),
+          el('div', { class: 'meter' }, [
+            el('div', { class: 'meter__fill', style: { width: dish.share + '%' } })
+          ])
+        ])
+      ]));
+    });
+
+    return el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title' }, [UI.icon(ICONS.star, 18), 'Топ-3 блюда']),
+        el('span', { class: 'badge badge--demo', text: 'демо-данные' })
+      ]),
+      list,
+      el('p', {
+        class: 'card__note',
+        text: 'Для прототипа список зафиксирован в коде (analytics.js → TOP_DISHES). На бэкенде заменяется агрегатом по позициям заказов.'
+      })
+    ]);
+  }
+
+  /* ───────────────────────── лента событий ──────────────────────── */
+
+  var EVENT_LABEL = {
+    'order.create': 'Проведён заказ',
+    'menu.create': 'Добавлено блюдо',
+    'menu.update': 'Изменено блюдо',
+    'menu.delete': 'Удалено блюдо',
+    'loyalty.create': 'Добавлен гость',
+    'loyalty.update': 'Изменён гость',
+    'loyalty.delete': 'Удалён гость',
+    'loyalty.accrual': 'Начислены бонусы',
+    'loyalty.redeem': 'Списаны бонусы',
+    'loyalty.order': 'Бонусы по заказу',
+    'settings.update': 'Изменены настройки',
+    'settings.import': 'Импорт данных',
+    'system.seed': 'Загружены демо-данные'
+  };
+
+  function describe(event) {
+    var payload = event.payload || {};
+    if (event.type === 'order.create') {
+      return UI.money(payload.payable) + ' · ' + payload.positions + ' поз.' +
+        (payload.earn ? ' · +' + payload.earn + ' бон.' : '');
+    }
+    if (payload.name) return String(payload.name);
+    if (payload.keys) return payload.keys.join(', ');
+    return '';
+  }
+
+  function buildEventsCard(container, events) {
+    var card = el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title', text: 'Последние события' }),
+        el('button', {
+          class: 'btn btn--ghost btn--sm', type: 'button',
+          disabled: !events.length,
+          onclick: function () {
+            UI.confirm({
+              title: 'Очистить лог событий?',
+              text: 'Записи из analytics_events будут удалены. Меню и гости не пострадают.',
+              confirmLabel: 'Очистить'
+            }).then(function (confirmed) {
+              if (!confirmed) return;
+              Store.events.clear().then(function () {
+                demoSeriesCache = null;
+                UI.toast('Лог очищен', 'ok');
+                return renderAnalytics(container);
+              });
+            });
+          }
+        }, 'Очистить лог')
+      ])
+    ]);
+
+    if (!events.length) {
+      card.appendChild(el('p', { class: 'muted', text: 'Событий пока нет.' }));
+      return card;
+    }
+
+    var list = el('ul', { class: 'feed' });
+    events.slice(0, 12).forEach(function (event) {
+      list.appendChild(el('li', { class: 'feed__item' }, [
+        el('span', { class: 'feed__time', text: UI.dateTime(event.ts) }),
+        el('span', { class: 'feed__type', text: EVENT_LABEL[event.type] || event.type }),
+        el('span', { class: 'feed__detail muted', text: describe(event) })
+      ]));
+    });
+    card.appendChild(list);
+
+    return card;
+  }
+
+  /* ──────────────────────── регистрация модуля ──────────────────── */
+
+  global.renderAnalytics = renderAnalytics;
+  global.APP_MODULES = global.APP_MODULES || {};
+  global.APP_MODULES.analytics = {
+    id: 'analytics',
+    title: 'Аналитика',
+    icon: ICONS.chart,
+    render: renderAnalytics
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * settings.js — модуль «Настройки».
+ *
+ * Название ресторана и параметры лояльности, экспорт всех данных в JSON,
+ * импорт JSON обратно (тот же формат — будущий контракт с бэкендом),
+ * обслуживание хранилища.
+ *
+ * Точка входа — renderSettings(container).
+ */
+(function (global) {
+  'use strict';
+
+  var el = UI.el;
+
+  var ICONS = {
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 5 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 8 5-5 5 5"/><path d="M12 3v12"/>'
+  };
+
+  /* ──────────────────────────── точка входа ─────────────────────── */
+
+  function renderSettings(container) {
+    return Store.meta.get().then(function (meta) {
+      UI.clear(container);
+      container.appendChild(UI.pageHead(
+        'Настройки',
+        'Заведение ' + meta.id + (meta.chainId ? ' · сеть ' + meta.chainId : '')
+      ));
+
+      container.appendChild(el('div', { class: 'settings-grid' }, [
+        buildVenueCard(container, meta),
+        buildTransferCard(container)
+      ]));
+
+      container.appendChild(buildStorageCard(container));
+    });
+  }
+
+  function refresh(container) { return renderSettings(container); }
+
+  /* ─────────────────────── заведение и лояльность ───────────────── */
+
+  function buildVenueCard(container, meta) {
+    var nameField = UI.field({
+      label: 'Название ресторана', name: 'name', value: meta.name,
+      placeholder: 'Мой ресторан', required: true
+    });
+    var currencyField = UI.field({
+      label: 'Валюта', name: 'currency', value: meta.currency,
+      placeholder: '₽', hint: 'Символ, который подставляется во все суммы'
+    });
+    var rateField = UI.field({
+      label: 'Начисление бонусов, %', name: 'bonusRate', type: 'number',
+      min: '0', max: '100', step: '0.5', inputmode: 'decimal', value: meta.bonusRate,
+      hint: 'Процент от чека, который гость получает бонусами при заказе'
+    });
+    var idField = UI.field({
+      label: 'ID заведения', name: 'id', value: meta.id,
+      hint: 'Пригодится при переходе на сеть: у каждого заведения свой id'
+    });
+
+    var errorBox = el('div', { class: 'form-error', hidden: true });
+
+    return el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title' }, [UI.icon(ICONS.settings, 18), 'Заведение'])
+      ]),
+      el('div', { class: 'form' }, [
+        errorBox,
+        nameField,
+        el('div', { class: 'form-row' }, [currencyField, rateField]),
+        idField,
+        el('div', { class: 'form-actions' }, [
+          el('button', {
+            class: 'btn btn--primary', type: 'button',
+            onclick: function () {
+              Store.meta.update({
+                name: nameField.input.value,
+                currency: currencyField.input.value.trim() || '₽',
+                bonusRate: rateField.input.value,
+                id: idField.input.value.trim() || meta.id
+              }).then(function (saved) {
+                Store.events.log('settings.update', { name: saved.name });
+                UI.setCurrency(saved.currency);
+                document.dispatchEvent(new CustomEvent('meta:changed', { detail: saved }));
+                UI.toast('Настройки сохранены', 'ok');
+                return refresh(container);
+              }).catch(function (err) {
+                errorBox.textContent = err.message;
+                errorBox.hidden = false;
+              });
+            }
+          }, 'Сохранить')
+        ])
+      ])
+    ]);
+  }
+
+  /* ────────────────────────── экспорт / импорт ──────────────────── */
+
+  function buildTransferCard(container) {
+    var fileInput = el('input', {
+      type: 'file', accept: 'application/json,.json', class: 'visually-hidden',
+      onchange: function (event) {
+        var file = event.target.files && event.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          openImportDialog(container, String(reader.result), file.name);
+          fileInput.value = '';
+        };
+        reader.onerror = function () {
+          UI.toast('Не удалось прочитать файл', 'error');
+          fileInput.value = '';
+        };
+        reader.readAsText(file);
+      }
+    });
+
+    return el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title' }, [UI.icon(ICONS.download, 18), 'Перенос данных'])
+      ]),
+      el('p', { class: 'card__note' },
+        'Выгрузка содержит все четыре ключа хранилища как есть: restaurant_meta, ' +
+        'menu_items, loyalty_customers, analytics_events. Тот же JSON принимает импорт — ' +
+        'это и есть будущий контракт обмена с бэкендом.'),
+      el('div', { class: 'btn-row' }, [
+        el('button', {
+          class: 'btn btn--primary', type: 'button', onclick: exportData
+        }, [UI.icon(ICONS.download, 16), 'Экспорт в JSON']),
+        el('button', {
+          class: 'btn btn--soft', type: 'button',
+          onclick: function () { fileInput.click(); }
+        }, [UI.icon(ICONS.upload, 16), 'Импорт из файла']),
+        el('button', {
+          class: 'btn btn--ghost', type: 'button',
+          onclick: function () { openImportDialog(container, '', null); }
+        }, 'Вставить JSON'),
+        fileInput
+      ])
+    ]);
+  }
+
+  function exportData() {
+    Store.exportAll().then(function (dump) {
+      var stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      var slug = String(dump.restaurant_meta.name || 'restaurant')
+        .toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/^-|-$/g, '') || 'restaurant';
+
+      UI.download(slug + '-' + stamp + '.json', JSON.stringify(dump, null, 2));
+      UI.toast(
+        'Выгружено: ' + dump.menu_items.length + ' блюд, ' +
+        dump.loyalty_customers.length + ' гостей, ' +
+        dump.analytics_events.length + ' событий',
+        'ok'
+      );
+    }).catch(function (err) { UI.toast(err.message, 'error'); });
+  }
+
+  function openImportDialog(container, initialText, fileName) {
+    var textarea = el('textarea', {
+      class: 'input input--code', rows: 10, spellcheck: 'false',
+      placeholder: '{\n  "restaurant_meta": { ... },\n  "menu_items": [ ... ]\n}'
+    });
+    textarea.value = initialText || '';
+
+    var modeSelect = UI.field({
+      label: 'Режим импорта', name: 'mode', type: 'select', value: 'replace',
+      options: [
+        { value: 'replace', label: 'Заменить — текущие данные будут перезаписаны' },
+        { value: 'merge', label: 'Дополнить — записи объединяются по id' }
+      ]
+    });
+
+    var errorBox = el('div', { class: 'form-error', hidden: true });
+    var preview = el('div', { class: 'import-preview muted' });
+
+    function analyse() {
+      errorBox.hidden = true;
+      UI.clear(preview);
+      var raw = textarea.value.trim();
+      if (!raw) return null;
+
+      try {
+        var parsed = JSON.parse(raw);
+        UI.append(preview, [
+          el('span', { text: 'Блюд: ' + count(parsed.menu_items) }),
+          el('span', { text: 'Гостей: ' + count(parsed.loyalty_customers) }),
+          el('span', { text: 'Событий: ' + count(parsed.analytics_events) }),
+          el('span', { text: 'Название: ' + ((parsed.restaurant_meta && parsed.restaurant_meta.name) || '—') })
+        ]);
+        return parsed;
+      } catch (err) {
+        errorBox.textContent = 'JSON не разбирается: ' + err.message;
+        errorBox.hidden = false;
+        return null;
+      }
+    }
+
+    function count(value) { return Array.isArray(value) ? value.length : 0; }
+
+    textarea.addEventListener('input', UI.debounce(analyse, 300));
+
+    UI.modal({
+      title: fileName ? 'Импорт из ' + fileName : 'Импорт данных',
+      size: 'lg',
+      body: el('div', { class: 'form' }, [errorBox, textarea, preview, modeSelect]),
+      actions: [
+        { label: 'Отмена', kind: 'ghost' },
+        {
+          label: 'Импортировать',
+          kind: 'primary',
+          onClick: function (ctx) {
+            var parsed = analyse();
+            if (!parsed) {
+              if (errorBox.hidden) {
+                errorBox.textContent = 'Вставьте JSON с выгрузкой.';
+                errorBox.hidden = false;
+              }
+              return;
+            }
+
+            var merge = modeSelect.input.value === 'merge';
+            Store.importAll(parsed, { merge: merge })
+              .then(function (result) {
+                ctx.close();
+                UI.toast('Импортировано: ' + result.keys.join(', '), 'ok');
+                return Store.meta.get();
+              })
+              .then(function (meta) {
+                UI.setCurrency(meta.currency);
+                document.dispatchEvent(new CustomEvent('meta:changed', { detail: meta }));
+                return refresh(container);
+              })
+              .catch(function (err) {
+                errorBox.textContent = err.message;
+                errorBox.hidden = false;
+              });
+          }
+        }
+      ]
+    });
+
+    if (initialText) analyse();
+  }
+
+  /* ──────────────────────── состояние хранилища ─────────────────── */
+
+  function buildStorageCard(container) {
+    var rows = el('div', { class: 'storage-rows' });
+
+    Object.keys(Store.KEYS).forEach(function (name) {
+      var key = Store.KEYS[name];
+      var raw = '';
+      try { raw = localStorage.getItem(key) || ''; } catch (err) { raw = ''; }
+
+      var records = '—';
+      try {
+        var parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed)) {
+          records = parsed.length + ' ' + UI.plural(parsed.length, 'запись', 'записи', 'записей');
+        } else if (parsed) {
+          records = Object.keys(parsed).length + ' ' + UI.plural(Object.keys(parsed).length, 'поле', 'поля', 'полей');
+        }
+      } catch (err) { records = 'повреждено'; }
+
+      rows.appendChild(el('div', { class: 'storage-row' }, [
+        el('code', { class: 'storage-row__key', text: key }),
+        el('span', { class: 'storage-row__count', text: records }),
+        el('span', { class: 'storage-row__size muted', text: formatBytes(raw.length * 2) })
+      ]));
+    });
+
+    return el('section', { class: 'card' }, [
+      el('div', { class: 'card__head' }, [
+        el('h2', { class: 'card__title', text: 'Хранилище' })
+      ]),
+      rows,
+      el('div', { class: 'btn-row' }, [
+        el('button', {
+          class: 'btn btn--soft', type: 'button',
+          onclick: function () {
+            UI.confirm({
+              title: 'Загрузить демо-данные?',
+              text: 'Текущие меню, гости и лог будут полностью заменены демонстрационным набором.',
+              confirmLabel: 'Загрузить демо'
+            }).then(function (confirmed) {
+              if (!confirmed) return;
+              Store.resetToDemo().then(function (meta) {
+                UI.setCurrency(meta.currency);
+                document.dispatchEvent(new CustomEvent('meta:changed', { detail: meta }));
+                UI.toast('Демо-данные загружены', 'ok');
+                return refresh(container);
+              });
+            });
+          }
+        }, 'Загрузить демо-данные'),
+        el('button', {
+          class: 'btn btn--danger', type: 'button',
+          onclick: function () {
+            UI.confirm({
+              title: 'Удалить все данные?',
+              text: 'Меню, гости, бонусы и лог событий будут стёрты из localStorage без возможности восстановления. Сделайте экспорт, если данные нужны.',
+              confirmLabel: 'Удалить всё'
+            }).then(function (confirmed) {
+              if (!confirmed) return;
+              Store.clearAll()
+                .then(function () { return Store.meta.get(); })
+                .then(function (meta) {
+                  UI.setCurrency(meta.currency);
+                  document.dispatchEvent(new CustomEvent('meta:changed', { detail: meta }));
+                  UI.toast('Все данные удалены', 'ok');
+                  return refresh(container);
+                });
+            });
+          }
+        }, 'Удалить все данные')
+      ])
+    ]);
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 Б';
+    if (bytes < 1024) return bytes + ' Б';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1).replace('.', ',') + ' КБ';
+    return (bytes / 1024 / 1024).toFixed(1).replace('.', ',') + ' МБ';
+  }
+
+  /* ──────────────────────── регистрация модуля ──────────────────── */
+
+  global.renderSettings = renderSettings;
+  global.APP_MODULES = global.APP_MODULES || {};
+  global.APP_MODULES.settings = {
+    id: 'settings',
+    title: 'Настройки',
+    icon: ICONS.settings,
+    render: renderSettings
+  };
+})(window);
+  </script>
+  <script>
+/**
+ * app.js — сборка приложения: навигация, роутинг по хэшу, тема, запуск.
+ *
+ * Модули регистрируют себя в window.APP_MODULES (см. menu.js, loyalty.js,
+ * analytics.js, settings.js). Здесь только оркестрация: какой render()
+ * вызвать и куда отрисовать. Добавить пятый раздел = добавить файл и
+ * вписать его id в ORDER.
+ */
+(function (global) {
+  'use strict';
+
+  var el = UI.el;
+
+  var ORDER = ['menu', 'loyalty', 'analytics', 'settings'];
+  var THEME_KEY = 'ui_theme';   // не бизнес-данные — намеренно вне четырёх ключей хранилища
+
+  var refs = {};
+  var currentRoute = null;
+
+  /* ────────────────────────────── тема ──────────────────────────── */
+
+  function readTheme() {
+    try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (err) { return 'auto'; }
+  }
+
+  function applyTheme(theme) {
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* приватный режим */ }
+
+    if (refs.themeButton) {
+      var label = { auto: 'Тема: авто', light: 'Тема: светлая', dark: 'Тема: тёмная' }[theme];
+      refs.themeButton.setAttribute('title', label);
+      refs.themeButton.setAttribute('aria-label', label);
+      UI.clear(refs.themeButton).appendChild(UI.icon(
+        theme === 'dark'
+          ? '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+          : '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5"/>',
+        18
+      ));
+    }
+  }
+
+  function cycleTheme() {
+    var next = { auto: 'light', light: 'dark', dark: 'auto' }[readTheme()] || 'auto';
+    applyTheme(next);
+  }
+
+  /* ──────────────────────────── навигация ───────────────────────── */
+
+  function modules() {
+    return ORDER
+      .map(function (id) { return (global.APP_MODULES || {})[id]; })
+      .filter(Boolean);
+  }
+
+  function buildNav(variant) {
+    var nav = el('nav', {
+      class: variant === 'side' ? 'nav' : 'tabbar__nav',
+      'aria-label': 'Разделы'
+    });
+
+    modules().forEach(function (module) {
+      nav.appendChild(el('a', {
+        class: variant === 'side' ? 'nav__item' : 'tabbar__item',
+        href: '#/' + module.id,
+        dataset: { route: module.id }
+      }, [
+        UI.icon(module.icon, variant === 'side' ? 18 : 20),
+        el('span', { text: module.title })
+      ]));
+    });
+
+    return nav;
+  }
+
+  function markActive(routeId) {
+    var links = document.querySelectorAll('[data-route]');
+    Array.prototype.forEach.call(links, function (link) {
+      var active = link.dataset.route === routeId;
+      link.classList.toggle('is-active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  /* ──────────────────────────── роутинг ─────────────────────────── */
+
+  function routeFromHash() {
+    var id = String(location.hash || '').replace(/^#\/?/, '').split('?')[0];
+    return (global.APP_MODULES || {})[id] ? id : ORDER[0];
+  }
+
+  function navigate() {
+    var routeId = routeFromHash();
+    var module = global.APP_MODULES[routeId];
+    currentRoute = routeId;
+
+    markActive(routeId);
+    if (refs.pageName) refs.pageName.textContent = module.title;
+    document.title = module.title + ' · ' + (refs.venueName ? refs.venueName.textContent : 'Панель ресторана');
+
+    var view = refs.view;
+    view.setAttribute('aria-busy', 'true');
+
+    Promise.resolve()
+      .then(function () { return module.render(view); })
+      .then(function () {
+        view.setAttribute('aria-busy', 'false');
+        view.scrollTop = 0;
+        if (global.scrollTo) global.scrollTo(0, 0);
+      })
+      .catch(function (err) {
+        console.error('[app] ошибка рендера раздела "' + routeId + '":', err);
+        view.setAttribute('aria-busy', 'false');
+        UI.clear(view).appendChild(el('div', { class: 'card' }, [
+          el('h2', { class: 'card__title', text: 'Не удалось открыть раздел' }),
+          el('p', { class: 'card__note', text: err && err.message ? err.message : String(err) }),
+          el('button', {
+            class: 'btn btn--primary', type: 'button',
+            onclick: function () { navigate(); }
+          }, 'Повторить')
+        ]));
+      });
+  }
+
+  /* ─────────────────────────── каркас страницы ──────────────────── */
+
+  function buildShell(meta) {
+    var app = document.getElementById('app');
+
+    refs.venueName = el('span', { class: 'brand__name', text: meta.name });
+    refs.pageName = el('span', { class: 'topbar__page' });
+    refs.view = el('div', { class: 'view', id: 'view' });
+    refs.themeButton = el('button', { class: 'icon-btn', type: 'button', onclick: cycleTheme });
+
+    var sidebar = el('aside', { class: 'sidebar' }, [
+      el('div', { class: 'brand' }, [
+        el('span', { class: 'brand__mark', text: initials(meta.name) }),
+        el('span', { class: 'brand__text' }, [
+          refs.venueName,
+          el('span', { class: 'brand__sub', text: 'панель управления' })
+        ])
+      ]),
+      buildNav('side'),
+      el('div', { class: 'sidebar__foot' }, [
+        el('span', { text: 'Данные: localStorage' })
+      ])
+    ]);
+
+    var main = el('main', { class: 'main' }, [
+      el('header', { class: 'topbar' }, [
+        el('div', { class: 'topbar__left' }, [
+          el('span', { class: 'topbar__venue', text: meta.name }),
+          refs.pageName
+        ]),
+        el('div', { class: 'topbar__right' }, [refs.themeButton])
+      ]),
+      refs.view
+    ]);
+
+    var tabbar = el('div', { class: 'tabbar' }, [buildNav('tab')]);
+
+    UI.clear(app);
+    UI.append(app, [sidebar, main, tabbar]);
+  }
+
+  function initials(name) {
+    // Кавычки и знаки препинания в названии не должны попадать в монограмму.
+    var words = String(name || '?')
+      .replace(/[^0-9A-Za-zА-Яа-яЁё\s]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2);
+    return words.map(function (word) { return word.charAt(0).toUpperCase(); }).join('') || '?';
+  }
+
+  function updateMeta(meta) {
+    UI.setCurrency(meta.currency);
+    if (refs.venueName) refs.venueName.textContent = meta.name;
+    var brandMark = document.querySelector('.brand__mark');
+    if (brandMark) brandMark.textContent = initials(meta.name);
+    var venue = document.querySelector('.topbar__venue');
+    if (venue) venue.textContent = meta.name;
+  }
+
+  /* ────────────────────────────── старт ─────────────────────────── */
+
+  function start() {
+    applyTheme(readTheme());
+
+    if (!storageAvailable()) {
+      document.getElementById('app').appendChild(el('div', { class: 'fatal' }, [
+        el('h1', {}, 'Хранилище недоступно'),
+        el('p', {}, 'Приложение хранит данные в localStorage. Похоже, он отключён — ' +
+          'проверьте настройки приватности браузера или откройте страницу не в приватном окне.')
+      ]));
+      return;
+    }
+
+    Store.init()
+      .then(function (meta) {
+        UI.setCurrency(meta.currency);
+        buildShell(meta);
+        applyTheme(readTheme());
+
+        global.addEventListener('hashchange', navigate);
+        document.addEventListener('meta:changed', function (event) {
+          updateMeta(event.detail);
+          if (refs.pageName) {
+            document.title = refs.pageName.textContent + ' · ' + event.detail.name;
+          }
+        });
+
+        // Данные изменились в другой вкладке — перерисуем текущий раздел.
+        global.addEventListener('storage', function (event) {
+          if (!event.key || Object.keys(Store.KEYS).every(function (name) {
+            return Store.KEYS[name] !== event.key;
+          })) return;
+          navigate();
+        });
+
+        navigate();
+      })
+      .catch(function (err) {
+        console.error('[app] не удалось запуститься:', err);
+        document.getElementById('app').appendChild(el('div', { class: 'fatal' }, [
+          el('h1', {}, 'Ошибка запуска'),
+          el('p', {}, err && err.message ? err.message : String(err))
+        ]));
+      });
+  }
+
+  function storageAvailable() {
+    try {
+      var probe = '__probe__';
+      localStorage.setItem(probe, '1');
+      localStorage.removeItem(probe);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  global.App = { start: start, navigate: navigate, get route() { return currentRoute; } };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})(window);
+  </script>
+</body>
+</html>
