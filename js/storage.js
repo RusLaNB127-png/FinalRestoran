@@ -68,7 +68,36 @@
   /* ──────────────────────── драйвер хранилища ───────────────────── */
   /* Заменить эти две функции на fetch() — и приложение уедет на бэкенд. */
 
+  /* Запасное хранилище в памяти. Нужно там, где localStorage запрещён:
+     файл, открытый по file:// на Android, приватное окно, встроенный
+     просмотрщик в мессенджере. Приложение остаётся рабочим, но данные
+     живут до перезагрузки страницы — интерфейс об этом предупреждает. */
+  var memory = {};
+  var persistent = probeStorage();
+
+  function probeStorage() {
+    try {
+      var probe = '__probe__';
+      global.localStorage.setItem(probe, '1');
+      global.localStorage.removeItem(probe);
+      return true;
+    } catch (err) {
+      console.warn('[storage] localStorage недоступен — работаем в памяти:', err && err.name);
+      return false;
+    }
+  }
+
+  function isQuotaError(err) {
+    if (!err) return false;
+    return err.name === 'QuotaExceededError' ||
+           err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+           err.code === 22 || err.code === 1014;
+  }
+
   function driverRead(key, fallback) {
+    if (!persistent) {
+      return memory[key] === undefined ? clone(fallback) : clone(memory[key]);
+    }
     try {
       var raw = global.localStorage.getItem(key);
       if (raw === null || raw === '') return clone(fallback);
@@ -80,14 +109,27 @@
   }
 
   function driverWrite(key, value) {
-    try {
-      global.localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (err) {
-      console.error('[storage] не удалось записать "' + key + '":', err);
-      throw new Error('Хранилище недоступно или переполнено. Данные не сохранены.');
+    if (persistent) {
+      try {
+        global.localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (err) {
+        // Переполнение — это про данные, о нём нужно сказать вслух.
+        // Запрет доступа — про окружение, его переживаем в памяти.
+        if (isQuotaError(err)) {
+          console.error('[storage] хранилище переполнено:', err);
+          throw new Error('Хранилище переполнено. Выгрузите данные в JSON и очистите лог событий.');
+        }
+        console.warn('[storage] запись запрещена, переходим в память:', err && err.name);
+        persistent = false;
+      }
     }
+    memory[key] = clone(value);
+    return true;
   }
+
+  /** false — данные не переживут перезагрузку страницы. */
+  function isPersistent() { return persistent; }
 
   /* ──────────────────────────── дефолты ─────────────────────────── */
 
@@ -560,10 +602,48 @@
   }
 
   function clearAll() {
-    Object.keys(KEYS).forEach(function (k) {
-      try { global.localStorage.removeItem(KEYS[k]); } catch (err) { /* ignore */ }
+    Object.keys(KEYS).forEach(function (name) {
+      try { global.localStorage.removeItem(KEYS[name]); } catch (err) { /* ignore */ }
+      delete memory[KEYS[name]];
     });
     return ok(true);
+  }
+
+  /**
+   * Сводка по хранилищу для раздела «Настройки»: сколько записей и байт
+   * лежит под каждым ключом. Живёт здесь, чтобы модули не обращались
+   * к localStorage напрямую в обход слоя данных.
+   */
+  function inspect() {
+    var rows = Object.keys(KEYS).map(function (name) {
+      var key = KEYS[name];
+      var raw = '';
+
+      if (persistent) {
+        try { raw = global.localStorage.getItem(key) || ''; } catch (err) { raw = ''; }
+      } else if (memory[key] !== undefined) {
+        raw = JSON.stringify(memory[key]);
+      }
+
+      var row = { key: key, bytes: raw.length * 2, records: null, kind: 'empty' };
+      if (!raw) return row;
+
+      try {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          row.kind = 'list';
+          row.records = parsed.length;
+        } else if (parsed && typeof parsed === 'object') {
+          row.kind = 'object';
+          row.records = Object.keys(parsed).length;
+        }
+      } catch (err) {
+        row.kind = 'broken';
+      }
+      return row;
+    });
+
+    return ok({ persistent: persistent, rows: rows });
   }
 
   /* ─────────────────────── демо-данные (первый запуск) ───────────── */
@@ -666,6 +746,8 @@
     importAll: importAll,
     clearAll: clearAll,
     resetToDemo: resetToDemo,
+    isPersistent: isPersistent,
+    inspect: inspect,
     normalizePhone: normalizePhone,
     uid: uid
   };

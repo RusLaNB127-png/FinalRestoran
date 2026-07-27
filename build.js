@@ -66,3 +66,37 @@ if (/<link[^>]+href="[^"]+\.css"/.test(html) || /<script src="/.test(html)) {
   console.error('ВНИМАНИЕ: в результате остались внешние ссылки.');
   process.exit(1);
 }
+
+/* ── Вариант для публикации по ссылке ──────────────────────────────
+   Хостинг сам оборачивает содержимое в <html><head></head><body>,
+   поэтому собственный каркас документа нужно снять и оставить только
+   то, что кладётся внутрь. Метатег viewport такая обёртка не всегда
+   ставит — его подставляет ensureViewportMeta() в app.js. */
+
+const HOSTED_FILE = path.join(OUT_DIR, 'hosted.html');
+
+// Стили лежат в <head> — их нужно перенести, а не потерять вместе с ним.
+const head = (html.match(/<head>([\s\S]*?)<\/head>/i) || ['', ''])[1];
+const styles = (head.match(/<style>[\s\S]*?<\/style>/gi) || []).join('\n');
+const title = (head.match(/<title>([^<]*)<\/title>/i) || [])[1] || 'Панель управления рестораном';
+
+const body = html
+  .replace(/^[\s\S]*?<body>/i, '')
+  .replace(/<\/body>[\s\S]*$/i, '')
+  .trim();
+
+let hosted = '<title>' + title + '</title>\n' + styles + '\n' + body;
+
+if (!/<style>/i.test(hosted)) {
+  console.error('ВНИМАНИЕ: в версии для публикации нет стилей.');
+  process.exit(1);
+}
+
+if (/<(!doctype|html|head|body)\b/i.test(hosted)) {
+  console.error('ВНИМАНИЕ: в версии для публикации остался каркас документа.');
+  process.exit(1);
+}
+
+fs.writeFileSync(HOSTED_FILE, hosted, 'utf8');
+console.log('Для публикации: ' + path.relative(ROOT, HOSTED_FILE) +
+  ' (' + (Buffer.byteLength(hosted, 'utf8') / 1024).toFixed(1) + ' КБ)');

@@ -190,23 +190,45 @@
 
   /* ────────────────────────────── старт ─────────────────────────── */
 
-  function start() {
-    applyTheme(readTheme());
+  /**
+   * Страница может быть встроена в чужую обёртку без метатега viewport —
+   * тогда телефон отрисует её в «десктопной» ширине и всё будет мелким.
+   */
+  function ensureViewportMeta() {
+    if (document.querySelector('meta[name="viewport"]')) return;
+    var meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+    document.head.appendChild(meta);
+  }
 
-    if (!storageAvailable()) {
-      document.getElementById('app').appendChild(el('div', { class: 'fatal' }, [
-        el('h1', {}, 'Хранилище недоступно'),
-        el('p', {}, 'Приложение хранит данные в localStorage. Похоже, он отключён — ' +
-          'проверьте настройки приватности браузера или откройте страницу не в приватном окне.')
-      ]));
-      return;
-    }
+  /** Данные не сохраняются — сказать об этом один раз, но заметно. */
+  function buildStorageWarning() {
+    var bar = el('div', { class: 'warning-bar', role: 'status' }, [
+      el('span', { class: 'warning-bar__text' },
+        'Браузер запретил сохранение — данные пропадут при перезагрузке. ' +
+        'Так бывает, когда файл открыт прямо с диска или в приватном окне.'),
+      el('button', {
+        class: 'icon-btn', type: 'button', 'aria-label': 'Скрыть предупреждение',
+        onclick: function () { bar.remove(); }
+      }, [UI.icon('<path d="M18 6 6 18M6 6l12 12"/>', 16)])
+    ]);
+    return bar;
+  }
+
+  function start() {
+    ensureViewportMeta();
+    applyTheme(readTheme());
 
     Store.init()
       .then(function (meta) {
         UI.setCurrency(meta.currency);
         buildShell(meta);
         applyTheme(readTheme());
+
+        if (!Store.isPersistent()) {
+          refs.view.parentNode.insertBefore(buildStorageWarning(), refs.view);
+        }
 
         global.addEventListener('hashchange', navigate);
         document.addEventListener('meta:changed', function (event) {
@@ -233,17 +255,6 @@
           el('p', {}, err && err.message ? err.message : String(err))
         ]));
       });
-  }
-
-  function storageAvailable() {
-    try {
-      var probe = '__probe__';
-      localStorage.setItem(probe, '1');
-      localStorage.removeItem(probe);
-      return true;
-    } catch (err) {
-      return false;
-    }
   }
 
   global.App = { start: start, navigate: navigate, get route() { return currentRoute; } };

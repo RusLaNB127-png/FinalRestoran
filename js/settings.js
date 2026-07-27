@@ -21,7 +21,10 @@
   /* ──────────────────────────── точка входа ─────────────────────── */
 
   function renderSettings(container) {
-    return Store.meta.get().then(function (meta) {
+    return Promise.all([Store.meta.get(), Store.inspect()]).then(function (result) {
+      var meta = result[0];
+      var report = result[1];
+
       UI.clear(container);
       container.appendChild(UI.pageHead(
         'Настройки',
@@ -33,7 +36,7 @@
         buildTransferCard(container)
       ]));
 
-      container.appendChild(buildStorageCard(container));
+      container.appendChild(buildStorageCard(container, report));
     });
   }
 
@@ -248,35 +251,39 @@
 
   /* ──────────────────────── состояние хранилища ─────────────────── */
 
-  function buildStorageCard(container) {
+  function buildStorageCard(container, report) {
     var rows = el('div', { class: 'storage-rows' });
 
-    Object.keys(Store.KEYS).forEach(function (name) {
-      var key = Store.KEYS[name];
-      var raw = '';
-      try { raw = localStorage.getItem(key) || ''; } catch (err) { raw = ''; }
-
+    report.rows.forEach(function (row) {
       var records = '—';
-      try {
-        var parsed = raw ? JSON.parse(raw) : null;
-        if (Array.isArray(parsed)) {
-          records = parsed.length + ' ' + UI.plural(parsed.length, 'запись', 'записи', 'записей');
-        } else if (parsed) {
-          records = Object.keys(parsed).length + ' ' + UI.plural(Object.keys(parsed).length, 'поле', 'поля', 'полей');
-        }
-      } catch (err) { records = 'повреждено'; }
+      if (row.kind === 'list') {
+        records = row.records + ' ' + UI.plural(row.records, 'запись', 'записи', 'записей');
+      } else if (row.kind === 'object') {
+        records = row.records + ' ' + UI.plural(row.records, 'поле', 'поля', 'полей');
+      } else if (row.kind === 'broken') {
+        records = 'повреждено';
+      }
 
       rows.appendChild(el('div', { class: 'storage-row' }, [
-        el('code', { class: 'storage-row__key', text: key }),
+        el('code', { class: 'storage-row__key', text: row.key }),
         el('span', { class: 'storage-row__count', text: records }),
-        el('span', { class: 'storage-row__size muted', text: formatBytes(raw.length * 2) })
+        el('span', { class: 'storage-row__size muted', text: formatBytes(row.bytes) })
       ]));
     });
 
     return el('section', { class: 'card' }, [
       el('div', { class: 'card__head' }, [
-        el('h2', { class: 'card__title', text: 'Хранилище' })
+        el('h2', { class: 'card__title', text: 'Хранилище' }),
+        el('span', {
+          class: 'badge ' + (report.persistent ? 'badge--kind' : 'badge--stop'),
+          text: report.persistent ? 'localStorage' : 'только в памяти'
+        })
       ]),
+      report.persistent ? null : el('p', {
+        class: 'card__note',
+        text: 'Браузер запретил localStorage, поэтому данные живут только до перезагрузки страницы. ' +
+              'Так бывает при открытии файла напрямую с диска или в приватном окне — откройте приложение по адресу сайта.'
+      }),
       rows,
       el('div', { class: 'btn-row' }, [
         el('button', {
