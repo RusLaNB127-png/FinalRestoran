@@ -43,9 +43,27 @@
     return demoSeriesCache;
   }
 
+  /* ─────────── ширина графика зависит от размера экрана ─────────── */
+
+  var lastChartMode = null;
+
+  function chartMode() {
+    return (global.innerWidth || 1024) < 700 ? 'narrow' : 'wide';
+  }
+
+  // Поворот телефона меняет режим — перерисуем, но только если открыт
+  // именно этот раздел.
+  global.addEventListener('resize', UI.debounce(function () {
+    if (chartMode() === lastChartMode) return;
+    if (!global.App || global.App.route !== 'analytics') return;
+    var view = document.getElementById('view');
+    if (view) renderAnalytics(view);
+  }, 250));
+
   /* ──────────────────────────── точка входа ─────────────────────── */
 
   function renderAnalytics(container) {
+    lastChartMode = chartMode();
     return Promise.all([
       Store.customers.list(),
       Store.menu.list(),
@@ -188,12 +206,16 @@
     var peak = Math.max.apply(null, values.concat([1]));
     var scaleMax = Math.max(1, Math.ceil(peak * 1.15));
 
-    var W = 720, H = 260;
-    var PAD = { t: 30, r: 12, b: 36, l: 12 };
+    // На узком экране viewBox тоже сужаем: иначе картинка ужимается втрое
+    // и подписи внутри неё становятся нечитаемыми.
+    var narrow = chartMode() === 'narrow';
+    var W = narrow ? 400 : 720;
+    var H = narrow ? 240 : 260;
+    var PAD = narrow ? { t: 26, r: 6, b: 32, l: 6 } : { t: 30, r: 12, b: 36, l: 12 };
     var plotW = W - PAD.l - PAD.r;
     var plotH = H - PAD.t - PAD.b;
     var band = plotW / days.length;
-    var barW = Math.min(64, band - 18);   // ≥ 2px зазора между столбиками
+    var barW = Math.min(narrow ? 34 : 64, band - (narrow ? 10 : 18));  // ≥ 2px зазора между столбиками
     var baseline = PAD.t + plotH;
 
     var chart = svg('svg', {

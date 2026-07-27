@@ -853,6 +853,10 @@ textarea.input { resize: vertical; min-height: 64px; }
   }
   .order.is-open { transform: translateY(0); }
   .order__close { display: inline-grid; }
+
+  /* Внутри шторки собственный скролл у списка позиций схлопывал его
+     по высоте — прокручивается вся шторка целиком. */
+  .order__lines { max-height: none; overflow: visible; flex: none; }
 }
 
 @media (max-width: 900px) {
@@ -1197,6 +1201,113 @@ textarea.input { resize: vertical; min-height: 64px; }
 
 @keyframes toast-in  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
+
+/* ═══════════════════ ТАЧ-УСТРОЙСТВА ═══════════════════════ */
+
+/* Пальцем нужно попадать в цель без прицеливания: минимум 44px по
+   короткой стороне для всего, что нажимается. */
+
+@media (max-width: 900px), (pointer: coarse) {
+  .btn { min-height: 44px; padding: 11px 16px; }
+  .btn--sm { min-height: 40px; padding: 8px 13px; }
+
+  .icon-btn { width: 44px; height: 44px; }
+  .dish__actions { gap: 6px; padding: 5px 8px 7px; }
+
+  .chip { min-height: 44px; padding: 10px 15px; }
+
+  .switch { min-height: 44px; padding: 6px 0; }
+  .switch input { width: 20px; height: 20px; }
+
+  .stepper__btn { width: 46px; height: 44px; font-size: 18px; }
+  .stepper__value { min-width: 36px; font-size: 14px; }
+
+  .guest-result { min-height: 48px; justify-content: center; }
+  .details summary { padding: 12px 0; }
+
+  /* Safari зумит страницу при фокусе, если поле мельче 16px */
+  .input, .input--compact, .input--code, .spend-row .input { font-size: 16px; }
+
+  /* Строка списания в две строки — иначе поле и кнопка не помещаются */
+  .spend-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .spend-row__label { grid-column: 1 / -1; }
+
+  .modal__foot .btn { flex: 1; }
+
+  .chart__value { font-size: 13px; }
+  .chart__label { font-size: 12px; }
+
+  /* Заголовок и подпись карточки рядом не помещаются — ставим друг под друга */
+  .card__head { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .card__head .btn { align-self: stretch; }
+
+  /* По одной плитке в ряд — это экран скролла до графика; ставим по две */
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { padding: 13px; }
+  .tile__value { font-size: 23px; }
+  .tile__label { font-size: 10.5px; }
+
+  .btn, .chip, .icon-btn, .stepper__btn, .dish__add,
+  .nav__item, .tabbar__item, .guest__toggle, .guest-result, .cart-pill {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+/* Вырезы и скруглённые углы экрана (viewport-fit=cover) */
+@media (max-width: 900px) {
+  .topbar {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .view {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .order {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .cart-pill {
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+  }
+  /* Снизу тесно: там нижнее меню и шторка заказа — уводим уведомления наверх */
+  .toast-root {
+    top: calc(12px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+
+/* На тач-экранах :hover «залипает» после касания: элемент остаётся
+   подсвеченным, пока не тронешь другой. Гасим наведение, оставляя
+   отклик на нажатие. */
+@media (hover: none) {
+  .btn:hover                        { background: var(--surface-2); }
+  .btn--primary:hover:not(:disabled){ background: var(--accent); }
+  .btn--soft:hover:not(:disabled)   { background: var(--accent-soft); border-color: transparent; }
+  .btn--ghost:hover:not(:disabled)  { background: transparent; color: var(--text-2); }
+  .btn--danger:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+  .icon-btn:hover                   { background: transparent; color: var(--text-3); }
+  .icon-btn--danger:hover           { background: transparent; color: var(--text-3); }
+  .chip:hover                       { background: transparent; color: var(--text-2); }
+  .chip.is-active:hover             { background: var(--accent); color: var(--accent-ink); }
+  .dish:hover                       { border-color: var(--border); }
+  .dish__add:not(:disabled):hover   { background: transparent; }
+  .nav__item:hover                  { background: transparent; color: var(--text-2); }
+  .nav__item.is-active:hover        { background: var(--accent-soft); color: var(--accent); }
+  .guest-result:hover               { background: var(--surface-2); border-color: var(--border); }
+  .stepper__btn:hover               { background: transparent; color: var(--text-2); }
+  .guest__toggle:hover              { background: var(--surface-2); color: var(--text-3); }
+  .details summary:hover            { color: var(--text-3); }
+  .input:hover:not(:disabled)       { border-color: var(--border-strong); }
+
+  .btn:active:not(:disabled),
+  .chip:active,
+  .icon-btn:active,
+  .stepper__btn:active { transform: scale(.96); }
+  .guest-result:active { background: var(--accent-soft); }
+}
 
 /* ─────────────────────── печать и доступность ───────────────── */
 
